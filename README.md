@@ -39,7 +39,7 @@ A **Lab** page reads the raw hex field by field, counts every feature across the
 ## Quick start
 
 ```bash
-git clone https://github.com/<you>/mempool-explorer.git
+git clone https://github.com/giacoro/mempool-explorer.git
 cd mempool-explorer
 python3 mempool_explorer.py --demo     # try it with a fake mempool, no node needed
 python3 mempool_explorer.py            # use your node
