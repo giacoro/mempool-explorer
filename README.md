@@ -143,10 +143,10 @@ If you find this useful, you can send a tip. Se ti è utile, puoi lasciare una d
 |:---:|:---:|
 | <img src="ln_add.jpg" width="280"> | <img src="l1_add.jpg" width="280"> |
 
-**⚡ Lightning (BOLT12):**
+**⚡ Lightning:**
 `lno1pgqppmsrse80qf0aara4slvcjxrvu6j2rp5ftmjy4yntlsmsutpkvkt6878syu5xkpfjeu6jerpgex2eedf5ymrjlshnvtpf23c37l2y3mahdn00qgp4kx0g0p8m925hvv45h253dvydzfvpf86vvc3lgh704djm75ka8wsqxdwyetyyljkjgg28vuc93ne007fqwn3yd22f36rymfgrvux5envzshwq84jwv2yq0y42jcyad9jr05srh60qxntfaa4yjeqtp0dhnnjxu77z3kq4xgzrth6unh0a7s3yx8hfy48xqqepzgt2jad7xrd08hknn4ms2tdzs7d0q9whjkwgk3c6scwck57hvmdydg463kzawqc6lag55dve7hkj53jq`
 
-**₿ On-chain:**
+**On-chain:**
 `bc1pyfz6hv0krdauc82jcagsupwmm4psr9jtx05mvkzfykq26xa8agvqlayhdv`
 
 ## License
