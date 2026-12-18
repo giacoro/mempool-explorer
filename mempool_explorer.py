@@ -19,6 +19,7 @@ import argparse
 import base64
 import bisect
 import configparser
+import gzip
 import hashlib
 import json
 import math
@@ -32,6 +33,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from xml.sax.saxutils import escape as xml_escape
@@ -552,9 +554,9 @@ VALUE_B = ([0, 1, 546, 1000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000
 OPB_B = ([0, 1, 41, 81, 201, 1001], ["0", "1-40", "41-80", "81-200", "201-1000", ">1000"])
 
 
-def census_tags(hx, height):
+def census_tags(hx, height, a=None):
     """Compact summary of one transaction for the census: tuple of (tag id, how many times)."""
-    a = anatomy(hx)
+    a = a or anatomy(hx)
     c = {}
 
     def put(cat, val, n=1):
@@ -618,6 +620,51 @@ def census_tags(hx, height):
     if not any(o.get("op_return") for o in a["outputs"]):
         put("op_return", "none")
     return tuple(c.items())
+
+
+
+# ================================================================ charts (per-transaction features)
+# Shape classes. Guesses from the shape of the transaction (inputs, outputs, equal amounts, data):
+# nothing in Bitcoin says what a transaction "is".
+CLASSES = ["payment", "single", "consolidation", "batch", "coinjoin", "data"]
+_COMBO = {"in": ([], {}), "out": ([], {}), "sig": ([], {})}
+
+
+def _combo(kind, counter):
+    key = ",".join(f"{k}:{v}" for k, v in sorted(counter.items()))
+    names, ids = _COMBO[kind]
+    i = ids.get(key)
+    if i is None:
+        i = ids[key] = len(names)
+        names.append(key)
+    return i
+
+
+def classify(a):
+    outs, nin, nout = a["outputs"], a["n_in"], a["n_out"]
+    if a["features"].get("inscription") or any(o.get("op_return") for o in outs):
+        return 5                                   # tokens and data (Ordinals, Runes, OP_RETURN)
+    vals = [o["value"] for o in outs if o["value"] > 0]
+    equal = max(Counter(vals).values()) if vals else 0
+    if nin >= 3 and nout >= 4 and equal >= 3:
+        return 4                                   # coinjoin: several inputs, several identical outputs
+    if nout >= 5:
+        return 3                                   # batch payment
+    if nout == 1:
+        return 2 if nin >= 3 else 1                # consolidation / single send
+    return 0                                       # payment (+ change)
+
+
+def chart_features(a):
+    """(class, input combo, output combo, signature combo, witness bytes, flags) of one transaction."""
+    forms = [i["form"] for i in a["inputs"]]
+    sig = Counter(f"{forms[s['input']] if s['input'] < len(forms) else 'other'};{s['kind']};{s['sighash_name']};{s['bytes']}"
+                  for s in a["signatures"])
+    flags = (1 if a["rbf"] else 0) | (2 if any(o.get("op_return") for o in a["outputs"]) else 0) \
+        | (4 if a["features"].get("inscription") else 0) | (8 if a["segwit"] else 0) \
+        | (16 if any((o.get("op_return") or {}).get("protocol") == "runes" for o in a["outputs"]) else 0)
+    return (classify(a), _combo("in", Counter(forms)), _combo("out", Counter(o["type"] for o in a["outputs"])),
+            _combo("sig", sig), a["witness_size"], flags)
 
 
 # ================================================================ RPC
@@ -703,8 +750,13 @@ class FakeRPC:
         return b"\x30" + bytes([len(body)]) + body + bytes([sh])
 
     def _add(self, t=None, prevout=None, rate=None, parent=None):
-        nin = random.choice([1] * 8 + [2, 2, 3, 5]) if random.random() > 0.01 else random.randint(20, 60)
-        nout = random.choice([1, 2, 2, 2, 2, 3]) if random.random() > 0.02 else random.randint(10, 80)
+        nin = random.choice([1] * 8 + [2, 2, 3, 5]) if random.random() > 0.03 else random.randint(6, 60)
+        nout = random.choice([1, 2, 2, 2, 2, 3]) if random.random() > 0.03 else random.randint(5, 80)
+        if nin >= 6 and random.random() < 0.6:
+            nout = 1                                          # consolidation
+        coinjoin = random.random() < 0.012
+        if coinjoin:
+            nin = nout = random.choice([5, 5, 8, 20, 40])
         legacy_in = random.random() < 0.12
         insc = random.random() < 0.03
         seq = random.choices([b"\xfd\xff\xff\xff", b"\xff\xff\xff\xff", b"\xfe\xff\xff\xff", b"\x90\x00\x00\x00"], [70, 22, 7, 1])[0]
@@ -725,8 +777,9 @@ class FakeRPC:
         opret = random.random() < 0.04
         p.append(self._varint(nout + opret))
         amount = random.lognormvariate(-3.5, 2.3)
+        cj_value = random.choice([100_000, 1_000_000, 5_000_000, 50_000_000])
         for _ in range(nout):
-            v = int(amount / nout * 1e8)
+            v = cj_value if coinjoin else int(amount / nout * random.uniform(0.2, 1.8) * 1e8)
             r = random.random()
             spk = (b"\x76\xa9\x14" + os.urandom(20) + b"\x88\xac" if r < 0.2 else b"\xa9\x14" + os.urandom(20) + b"\x87" if r < 0.3
                    else b"\x51\x20" + os.urandom(32) if r < 0.6 else b"\x00\x14" + os.urandom(20))
@@ -847,7 +900,7 @@ class Mempool(threading.Thread):
         super().__init__(daemon=True)
         self.rpc, self.interval = rpc, interval
         self.lock = threading.RLock()
-        self.pool, self.tags = {}, {}
+        self.pool, self.tags, self.feat = {}, {}, {}
         self.rar, self.rar_counts, self.rar_n, self.rar_sorted = {}, {}, 0, []
         self.info, self.error, self.chain, self.node = None, None, None, None
         self.max_new = 10000
@@ -855,7 +908,7 @@ class Mempool(threading.Thread):
     def set_rpc(self, rpc):
         with self.lock:
             self.rpc = rpc
-            self.pool, self.tags, self.rar = {}, {}, {}
+            self.pool, self.tags, self.rar, self.feat = {}, {}, {}, {}
             self.info, self.error, self.chain = None, None, None
 
     def run(self):
@@ -895,6 +948,7 @@ class Mempool(threading.Thread):
             for t in self.pool.keys() - idset:
                 del self.pool[t]
                 self.tags.pop(t, None)
+                self.feat.pop(t, None)
         new = [t for t in ids if t not in self.pool][: self.max_new]
         for i in range(0, len(new), 400):
             chunk = new[i:i + 400]
@@ -917,7 +971,9 @@ class Mempool(threading.Thread):
                     x.parents = tuple(e.get("depends", ()))
                     self.pool[t] = x
                     try:
-                        self.tags[t] = census_tags(hx, e.get("height"))
+                        a = anatomy(hx)
+                        self.tags[t] = census_tags(hx, e.get("height"), a)
+                        self.feat[t] = chart_features(a)
                     except Exception as err:   # an unusual tx must never stop the explorer
                         print("census:", t, err)
         self.info = self.rpc.call("getmempoolinfo")
@@ -988,6 +1044,21 @@ class Mempool(threading.Thread):
                     out[t] = c
                     break
         return out
+
+    # ---------------------------------------------------------------- charts
+    def charts(self):
+        """Every analysed transaction as columns of numbers (compact enough for 100k+ txs)."""
+        with self.lock:
+            items = [(t, x, self.feat[t]) for t, x in self.pool.items() if t in self.feat]
+        rar = self.rar
+        names = ["nin", "nout", "vsize", "weight", "size", "wit", "amt", "fee", "time", "cls", "ic", "oc", "sc", "flags", "rar"]
+        cols = {k: [] for k in names}
+        for t, x, f in items:
+            for k, v in zip(names, (x.nin, x.nout, x.vsize, x.weight, x.size, f[4], round(x.amount * 1e8), x.fee, x.time,
+                                    f[0], f[1], f[2], f[3], f[5], round(rar[t][1] * 10) if t in rar else -1)):
+                cols[k].append(v)
+        return [t for t, _, _ in items], {"n": len(items), "in_mempool": len(self.pool), "classes": CLASSES, "cols": cols,
+                                           "combos": {k: list(v[0]) for k, v in _COMBO.items()}}
 
     # ---------------------------------------------------------------- list + detail
     def rows(self):
@@ -1315,7 +1386,7 @@ def already_running(port):
 
 
 # ================================================================ HTTP
-STATIC = {"/": "index.html", "/index.html": "index.html", "/lab": "lab.html", "/lab.html": "lab.html", "/i18n.js": "i18n.js", "/common.js": "common.js", "/lab-text.js": "lab-text.js"}
+STATIC = {"/": "index.html", "/index.html": "index.html", "/lab": "lab.html", "/lab.html": "lab.html", "/i18n.js": "i18n.js", "/common.js": "common.js", "/lab-text.js": "lab-text.js", "/charts": "charts.html", "/charts.html": "charts.html"}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8"}
 
 
@@ -1326,12 +1397,16 @@ def make_handler(mp, app):
 
         def send(self, code, body, ctype, extra=None):
             data = body.encode() if isinstance(body, str) else body
+            extra = dict(extra or {})
+            if len(data) > 20000 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+                data = gzip.compress(data, 5)
+                extra["Content-Encoding"] = "gzip"
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            for k, v in (extra or {}).items():
+            for k, v in extra.items():
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(data)
@@ -1361,6 +1436,19 @@ def make_handler(mp, app):
                     return self.js(s)
                 if u.path == "/api/install":
                     return self.js(install_status())
+                if u.path == "/api/charts":
+                    txids, data = mp.charts()
+                    snaps = app.setdefault("snaps", {})
+                    sid = secrets.token_hex(4)
+                    snaps[sid] = txids
+                    for old in list(snaps)[:-3]:      # keep the last three lists, for clicks on points
+                        del snaps[old]
+                    data["snap"] = sid
+                    return self.js(data)
+                if u.path == "/api/charts/tx":
+                    lst = app.get("snaps", {}).get(q.get("snap", [""])[0]) or []
+                    i = int(q.get("i", ["-1"])[0])
+                    return self.js({"txid": lst[i] if 0 <= i < len(lst) else None})
                 if u.path == "/api/txs":
                     rows = query(mp.rows(), q)
                     limit = min(int(q.get("limit", ["100"])[0]), 5000)

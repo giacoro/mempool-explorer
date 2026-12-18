@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charts · Mempool Explorer</title>
+<meta name="token" content="__TOKEN__">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f4f2; --surface: #ffffff; --surface-2: #f8f8f6; --border: #e3e3df; --line: #eeeeeb;
+    --text: #191919; --muted: #6b6b6b; --faint: #9a9a9a;
+    --accent: #257de0; --accent-soft: #e6f0fc;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    /* hex groups */
+    --g-tx: #257de0; --g-len: #8a8a92; --g-in: #d6427f; --g-out: #00a383; --g-wit: #e07b00;
+    /* source badges */
+    --s-hex: #257de0; --s-formula: #6a4ce2; --s-forma: #00a383; --s-nodo: #e07b00; --s-policy: #8a8a92; --s-conv: #d6427f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0f1013; --surface: #17181c; --surface-2: #1e1f25; --border: #2a2b32; --line: #23242a;
+      --text: #ececef; --muted: #9d9da6; --faint: #6c6c75; --accent: #4c9af0; --accent-soft: #1b2a3d;
+      --g-tx: #4c9af0; --g-len: #8d8d96; --g-in: #ea6fa9; --g-out: #22c3a0; --g-wit: #f0a040;
+      --s-hex: #4c9af0; --s-formula: #9887ef; --s-forma: #22c3a0; --s-nodo: #f0a040; --s-policy: #8d8d96; --s-conv: #ea6fa9;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 22px 24px 60px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 6px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  a { color: var(--accent); }
+  .lead { color: var(--muted); margin: 0 0 16px; max-width: 900px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  h2 { font-size: 15px; margin: 0 0 4px; font-weight: 640; }
+  .d { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+  .picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input, textarea { font: inherit; font-size: 13px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; }
+  .picker input { flex: 1; min-width: 300px; font-family: var(--mono); font-size: 12.5px; }
+  textarea { width: 100%; font-family: var(--mono); font-size: 12px; min-height: 70px; margin-top: 8px; }
+  .btn { font: inherit; font-size: 13px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 7px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .status { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .txline { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .hex { font-family: var(--mono); font-size: 12.5px; line-height: 1.9; word-break: break-all; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; max-height: 420px; overflow: auto; }
+  .hex span { border-radius: 2px; padding: 1px 0; cursor: default; }
+  .hex span:hover, .hex span.hl { outline: 2px solid currentColor; outline-offset: 0; }
+  .hex .tx { color: var(--g-tx); } .hex .len { color: var(--g-len); } .hex .in { color: var(--g-in); }
+  .hex .out { color: var(--g-out); } .hex .wit { color: var(--g-wit); }
+  .hex span + span { margin-left: 3px; }
+  .fields { margin-top: 12px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; background: var(--surface); position: sticky; top: 0; z-index: 1; }
+  td.mono, .mono { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .fields tr:hover td { background: var(--surface-2); }
+  .fields tr.hl td { background: var(--accent-soft); }
+
+  .cat h3 { font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+  .cat h3:first-of-type { margin-top: 4px; }
+  .cat td:first-child { font-weight: 600; width: 19%; }
+  .cat td:nth-child(2) { width: 24%; color: var(--muted); }
+  .cat td:nth-child(3) { width: 30%; }
+  .cat td:nth-child(4) { width: 8%; white-space: nowrap; }
+  .cat td:nth-child(5) { width: 15%; }
+  .cat td:nth-child(6) .ex { white-space: nowrap; font-family: inherit; }
+  .src { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 10px; color: #fff; font-weight: 600; }
+  .src.s_hex { background: var(--s-hex); } .src.s_formula { background: var(--s-formula); } .src.s_forma { background: var(--s-forma); }
+  .src.s_nodo { background: var(--s-nodo); } .src.s_policy { background: var(--s-policy); } .src.s_conv { background: var(--s-conv); }
+  .ex { font-family: var(--mono); font-size: 12px; word-break: break-word; }
+  .ex.none { color: var(--faint); font-family: inherit; }
+  .filterbar { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; margin-bottom: 6px; align-items: center; }
+  .filterbar label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+  .tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+         border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18); display: none; max-width: 520px; }
+  .io td:first-child { width: 50px; }
+  .tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 3px; margin-bottom: 16px; width: fit-content; }
+  .tabs button { border: 0; background: none; color: var(--muted); padding: 6px 14px; border-radius: 6px; cursor: pointer; font: inherit; }
+  .tabs button.on { background: var(--accent); color: #fff; }
+  .hidden { display: none !important; }
+  .cen h3 { font-size: 13px; margin: 26px 0 8px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+  .cat2 { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+  .cat2 h4 { margin: 0; font-size: 14.5px; font-weight: 640; }
+  .cat2 .where { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+  .cat2 .what { font-size: 13px; margin: 0 0 10px; max-width: 1000px; }
+  .cat2 td:first-child { font-weight: 600; width: 22%; }
+  .cat2 td:nth-child(2) { width: 42%; color: var(--text); }
+  .cat2 td:nth-child(3) { width: 20%; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .exl a { font-family: var(--mono); font-size: 11.5px; margin-right: 6px; cursor: pointer; }
+  .lnk { color: var(--accent); cursor: pointer; text-decoration: none; font-family: var(--mono); font-size: 12px; }
+  .lnk:hover { text-decoration: underline; }
+  .summary { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; color: var(--muted); }
+  #ins td:nth-child(2), #ins td:nth-child(5) { white-space: nowrap; }
+
+  :root { --g-tx: #3861FB; --g-len: #A6B0C3; --g-in: #EA3943; --g-out: #16C784; --g-wit: #F7931A;
+           --s-hex: #3861FB; --s-formula: #7B4AE2; --s-forma: #16C784; --s-nodo: #F7931A; --s-policy: #8A94A6; --s-conv: #FF5FA2; }
+  @media (prefers-color-scheme: dark) { :root { --g-tx: #7A9BFF; --g-len: #616E85; --g-in: #F0616D; --g-out: #2FD99A; --g-wit: #FFB04D; } }
+  /* ===================== tema "CMC" ===================== */
+  :root {
+    --bg: #F8FAFD; --surface: #FFFFFF; --surface-2: #F8FAFD; --border: #EFF2F5; --line: #EFF2F5;
+    --text: #0D1421; --muted: #58667E; --faint: #A6B0C3;
+    --accent: #3861FB; --accent-soft: #EEF2FE;
+    --in: #EA3943; --out: #16C784; --warn: #F0A11B; --bad: #EA3943;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --shadow: 0 8px 24px rgba(88, 102, 126, .08), 0 1px 2px rgba(88, 102, 126, .06);
+    --hover: #F8FAFD;
+    --t0b: #EFF2F5; --t0c: #58667E; --t1b: #E6F9F1; --t1c: #0E9F6E; --t2b: #EEF2FE; --t2c: #3861FB;
+    --t3b: #F3EEFF; --t3c: #7B4AE2; --t4b: #FFF2E0; --t4c: #E07A00;
+    --pill-rbf-b: #F3EEFF; --pill-rbf-c: #7B4AE2; --pill-op-b: #FFF2E0; --pill-op-c: #E07A00; --pill-b: #EFF2F5; --pill-c: #58667E;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0D1421; --surface: #171924; --surface-2: #222531; --border: #222531; --line: #1D2030;
+      --text: #FFFFFF; --muted: #A1A7BB; --faint: #616E85;
+      --accent: #6188FF; --accent-soft: #1C2546;
+      --in: #EA3943; --out: #16C784; --warn: #F5B544; --bad: #F0616D;
+      --shadow: 0 8px 24px rgba(0, 0, 0, .35);
+      --hover: #1C1F2C;
+      --t0b: #222531; --t0c: #A1A7BB; --t1b: #0F2E26; --t1c: #2FD99A; --t2b: #1C2546; --t2c: #7A9BFF;
+      --t3b: #2A1F4A; --t3c: #B79BFF; --t4b: #3A2A12; --t4c: #FFB04D;
+      --pill-rbf-b: #2A1F4A; --pill-rbf-c: #B79BFF; --pill-op-b: #3A2A12; --pill-op-c: #FFB04D; --pill-b: #222531; --pill-c: #A1A7BB;
+    }
+  }
+  body { font-family: var(--sans); font-feature-settings: "tnum" 1, "cv11" 1, "ss01" 1; -webkit-font-smoothing: antialiased; letter-spacing: -0.005em; }
+  input, select, .btn, button { font-family: var(--sans); }
+  h1 { font-weight: 800; font-size: 24px; letter-spacing: -0.025em; display: inline-flex; align-items: center; gap: 10px; }
+  .logo { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #F7931A, #FFB547); color: #fff; display: inline-grid; place-items: center;
+          font-size: 17px; font-weight: 800; box-shadow: 0 4px 12px rgba(247, 147, 26, .35); }
+  .tagline { color: var(--muted); font-size: 13.5px; font-weight: 500; }
+  .btn { border-radius: 8px; font-weight: 600; border-color: var(--border); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); box-shadow: 0 4px 12px rgba(56, 97, 251, .25); }
+  .btn.primary:hover { filter: brightness(1.06); background: var(--accent); }
+  input, select { border-radius: 8px; border-color: var(--border); background: var(--surface); }
+  input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .dot { width: 8px; height: 8px; background: var(--out); box-shadow: 0 0 0 0 rgba(22, 199, 132, .5); animation: pulse 2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(22, 199, 132, .55); } 70% { box-shadow: 0 0 0 8px rgba(22, 199, 132, 0); } 100% { box-shadow: 0 0 0 0 rgba(22, 199, 132, 0); } }
+  .tier { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .tier small { font-weight: 600; opacity: .75; font-size: 11px; }
+  .tier.t0 { background: var(--t0b); color: var(--t0c); } .tier.t1 { background: var(--t1b); color: var(--t1c); }
+  .tier.t2 { background: var(--t2b); color: var(--t2c); } .tier.t3 { background: var(--t3b); color: var(--t3c); }
+  .tier.t4 { background: var(--t4b); color: var(--t4c); }
+
+  .wrap { padding: 28px 28px 60px; }
+  h1 { font-size: 24px; }
+  .lead { font-size: 14px; }
+  .card, .cat2 { border-radius: 16px; box-shadow: var(--shadow); border-color: var(--border); }
+  .card h2, .cat2 h4 { font-weight: 700; letter-spacing: -0.015em; }
+  .tabs { border-radius: 10px; box-shadow: var(--shadow); border-color: transparent; }
+  .tabs button { font-weight: 600; border-radius: 8px; }
+  th { font-weight: 700; color: var(--text); }
+  .cat h3, .cen h3 { color: var(--text); font-weight: 800; letter-spacing: -0.01em; text-transform: none; font-size: 16px; }
+  .bar { height: 6px; background: var(--line); }
+  .bar > span { background: linear-gradient(90deg, #3861FB, #7B9BFF); }
+  .src { font-weight: 700; border-radius: 6px; }
+  .hex { font-family: var(--mono); border-radius: 12px; }
+  .picker input { font-family: var(--mono); }
+  /* ===================== charts ===================== */
+  :root { --c-blue: #257de0; --c-orange: #f47230; --c-gray: #A6B0C3; --grid: #e7e7e7; --axis: #c2c2c2;
+          --zone: rgba(56, 97, 251, .045); --zone-line: rgba(88, 102, 126, .18); }
+  @media (prefers-color-scheme: dark) {
+    :root { --c-blue: #338ced; --c-orange: #e76624; --c-gray: #4f5870; --grid: #262a38; --axis: #3a4052;
+            --zone: rgba(97, 136, 255, .06); --zone-line: rgba(161, 167, 187, .2); }
+  }
+  nav.top { display: flex; gap: 4px; margin-left: 14px; }
+  nav.top a { font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 8px; }
+  nav.top a.on { background: var(--accent-soft); color: var(--accent); }
+  .ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; margin: 4px 0 12px; color: var(--muted); }
+  .ctl select { padding: 5px 8px; font-size: 13px; }
+  .ctl .seg { display: inline-flex; gap: 0; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+  .ctl .seg button { border: 0; background: var(--surface); color: var(--text); font: inherit; font-weight: 600; font-size: 12.5px; padding: 5px 11px; cursor: pointer; }
+  .ctl .seg button + button { border-left: 1px solid var(--border); }
+  .ctl .seg button.on { background: var(--accent); color: #fff; }
+  .filterrow { position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 10px 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 13px; color: var(--muted); }
+  .plot { position: relative; width: 100%; }
+  .plot canvas { display: block; width: 100%; }
+  .legend2 { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--text); margin-top: 8px; align-items: center; }
+  .legend2 .k { display: inline-flex; align-items: center; gap: 6px; }
+  .legend2 .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin: 0; }
+  .ramp { display: inline-block; width: 140px; height: 9px; border-radius: 5px; vertical-align: middle; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .tile { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; cursor: pointer; border: 2px solid transparent; }
+  .tile.on { border-color: var(--accent); }
+  .tile .k { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .tile .v { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .tile .n { font-size: 11.5px; color: var(--muted); }
+  .tile .d { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+  .bars { display: flex; flex-direction: column; gap: 5px; }
+  .bar2 { display: grid; grid-template-columns: minmax(120px, 38%) 1fr auto; gap: 10px; align-items: center; font-size: 12.5px; }
+  .bar2 .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar2 .track { height: 14px; }
+  .bar2 .fill { height: 14px; background: var(--c-blue); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bar2 .num { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .bar2.mixed .fill { background: var(--c-gray); }
+  table.hm { border-collapse: separate; border-spacing: 2px; font-size: 12px; width: auto; }
+  table.hm th, table.hm td { border: 0; padding: 6px 8px; position: static; }
+  table.hm th { background: none; font-weight: 600; color: var(--muted); text-align: right; white-space: nowrap; }
+  table.hm thead th { text-align: center; vertical-align: bottom; max-width: 124px; white-space: normal; line-height: 1.2; }
+  table.hm td { text-align: center; font-variant-numeric: tabular-nums; border-radius: 4px; min-width: 62px; cursor: default; }
+  table.hm td.z { color: var(--faint); }
+  table.hm td.tot, table.hm th.tot { color: var(--muted); font-weight: 600; background: none; }
+  .hmwrap { overflow: auto; }
+  .tip { pointer-events: none; }
+  .tip b { font-weight: 700; }
+  .loading { padding: 50px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="logo">₿</span><span id="h_title"></span></h1>
+    <nav class="top"><a href="/" id="nav_list"></a><a href="/lab" id="nav_lab"></a><a href="/charts" class="on" id="nav_charts"></a></nav>
+    <span style="flex:1"></span>
+    <div id="chrome"></div>
+  </header>
+  <div class="banner" id="banner"></div>
+  <p class="lead" id="lead"></p>
+
+  <div class="filterrow">
+    <span id="f_hl_l"></span><select id="hl"></select>
+    <span id="stamp"></span>
+    <button class="btn" id="refresh"></button>
+  </div>
+
+  <div id="charts"><div class="loading" id="loading"></div></div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="/i18n.js"></script>
+<script src="/common.js"></script>
+<script>
+// ======================================================================== texts
+const CH = {
+  en: {
+    title: 'Charts', nav_list: 'Mempool', nav_lab: 'Lab', nav_charts: 'Charts',
+    lead: 'The whole mempool of your node in pictures. Everything is computed from the raw transactions; fees and times come from your node. The classes (payment, consolidation, CoinJoin…) are guesses from the shape of each transaction: nothing in Bitcoin says what a transaction is.',
+    hl: 'Highlight', none: 'nothing', refresh: 'Refresh', updated: '{n} transactions · updated {t}', loading: 'Loading the mempool…', empty: 'No transactions analysed yet.',
+    hl_cls: 'Class', hl_fam: 'Input type',
+    cls: {payment: 'Payment + change', single: 'Single send', consolidation: 'Consolidation', batch: 'Batch payment', coinjoin: 'CoinJoin', data: 'Tokens and data'},
+    cls_d: {payment: '2–4 outputs: usually one payment plus the change.', single: '1 or 2 inputs → 1 output: sending everything, or moving coins between own wallets.',
+            consolidation: '3 or more inputs → 1 output: many small coins merged into one.', batch: '5 or more outputs: one sender paying many people (exchanges, pools).',
+            coinjoin: 'Several inputs and at least 3 outputs with exactly the same amount: coins mixed for privacy.', data: 'Has an inscription (Ordinals) or an OP_RETURN (Runes, other protocols).'},
+    fam: {legacy: '1… P2PKH (legacy)', p2sh: '3… P2SH', segwit: 'bc1q… SegWit v0', taproot: 'bc1p… Taproot', anchor: 'Anchor (P2A)', opret: 'OP_RETURN (data)', other: 'Other', mixed: 'Mixed'},
+    s1: 'What kind of transactions', s1d: 'Each dot is a transaction, placed by its number of inputs (across) and outputs (up). The position already tells the shape: the grey zones are labelled. Colour shows what the shape cannot: CoinJoins and token/data transactions, or the fee rate.',
+    t_tx: 'of transactions', t_vb: '{p}% of the space (vB)', t_fee: '{p}% of the fees', t_n: '{n} tx',
+    color: 'Colour', c_special: 'CoinJoin / tokens', c_fee: 'Fee rate', c_normal: 'everything else',
+    zone_single: 'Single send', zone_cons: 'Consolidation', zone_pay: 'Payment + change', zone_batch: 'Batch payment',
+    ax_in: 'Inputs', ax_out: 'Outputs', cell: '<b>{a} inputs → {b} outputs</b><br>{n} transactions', cell_cj: 'CoinJoin: {n}', cell_data: 'tokens/data: {n}', cell_fee: 'median fee rate {f} sat/vB',
+    shown: 'Showing {a} dots of {b}.', clickdot: 'Click a dot to open the transaction.',
+    s2: 'Amount and fee', s2d: 'Every transaction by how much it moves (total of its outputs, change included: the wallet\'s change cannot be told apart for sure) and what it pays. The orange line is the median for each amount.',
+    y: 'Up', y_rate: 'Fee rate (sat/vB)', y_pct: 'Fee as % of the amount', y_fee: 'Fee (sat)', x_amt: 'Total of the outputs (BTC)', median: 'median',
+    s3: 'Input and output types', s3d: 'Which kinds of addresses the money comes from and goes to. "Per transaction" merges all inputs (or outputs) of a transaction: if they are all of one type it counts there, otherwise under the mix it contains.',
+    detail: 'Detailed type', family: 'Address family', per_tx: 'Per transaction', per_item: 'Per single input/output',
+    inputs: 'Inputs (where the coins come from)', outputs: 'Outputs (where they go)', only: 'only {t}', others: 'other mixes ({n})',
+    s4: 'From which type to which type', s4d: 'Rows: input type. Columns: output type. Each transaction is worth 1 in total, split among the cells in proportion to its inputs and outputs: e.g. 2 P2WPKH inputs + 1 Taproot and 1 bc1q output + 1 bc1p output put ⅓ in each of the four boxes for P2WPKH and ⅙ in each for Taproot. So mixed transactions are counted fairly and the table adds up to the number of transactions.',
+    show: 'Show', m_tx: 'Transactions', m_row: '% of the row', m_col: '% of the column', total: 'Total', mcell: '<b>{a} → {b}</b><br>{v} transactions ({p}% of the row)',
+    s5: 'Groups compared', s5d: 'For each group: the box goes from the 25th to the 75th percentile, the line in the middle is the median, the whiskers reach the 5th and 95th percentiles. Better than a cloud of dots for comparing groups.',
+    group: 'Groups', metric: 'Value', g_cls: 'Class', g_nin: 'Number of inputs', g_nout: 'Number of outputs', g_fam: 'Input type',
+    m_rate: 'Fee rate (sat/vB)', m_amt: 'Total of the outputs (BTC)', m_pct: 'Fee as % of the amount', m_vb: 'Size (vB)', m_fee: 'Fee (sat)',
+    box: '<b>{g}</b> · {n} tx<br>median {m}<br>25–75%: {a} – {b}<br>5–95%: {c} – {d}',
+    s6: 'Size', s6d: 'What makes a transaction big. By default: inputs across, vB up. Each input type adds its own amount of space, so the dots line up in "rays": the bars on the right show the median space per input for transactions with one input type.',
+    x: 'Across', perin: 'Median vB per input (one input type only)', y_vb: 'Size (vB)', y_bytes: 'Bytes', y_wu: 'Weight (WU)', y_wit: 'Witness share (%)', x_nin: 'Inputs', x_nout: 'Outputs', x_rate: 'Fee rate (sat/vB)',
+    s7: 'Signatures', s7d: 'Every signature found in the mempool, by the type of input that holds it. Sighash says which parts of the transaction the signature locks; the length shows the signature format.',
+    cols: 'Columns', c_sighash: 'Sighash', c_len: 'Signature length', c_kind: 'Signature type', scell: '<b>{a}</b> · {b}<br>{v} signatures', sigs: 'signatures',
+    dot: '<b>{cls}</b><br>{nin} → {nout} · {vb} vB<br>{amt} BTC · fee {fee} sat ({rate} sat/vB)', bytes: 'bytes',
+  },
+  it: {
+    title: 'Grafici', nav_list: 'Mempool', nav_lab: 'Laboratorio', nav_charts: 'Grafici',
+    lead: 'Tutta la mempool del tuo nodo in figure. Tutto è calcolato dalle transazioni grezze; fee e tempi arrivano dal tuo nodo. Le categorie (pagamento, consolidamento, CoinJoin…) sono supposizioni fatte dalla forma di ogni transazione: in Bitcoin niente dice cosa sia una transazione.',
+    hl: 'Evidenzia', none: 'niente', refresh: 'Aggiorna', updated: '{n} transazioni · aggiornato alle {t}', loading: 'Carico la mempool…', empty: 'Nessuna transazione analizzata per ora.',
+    hl_cls: 'Categoria', hl_fam: 'Tipo di input',
+    cls: {payment: 'Pagamento + resto', single: 'Invio unico', consolidation: 'Consolidamento', batch: 'Pagamento in batch', coinjoin: 'CoinJoin', data: 'Token e dati'},
+    cls_d: {payment: '2–4 output: di solito un pagamento più il resto.', single: '1 o 2 input → 1 output: si manda tutto, o si spostano monete tra wallet propri.',
+            consolidation: '3 o più input → 1 output: tante monete piccole unite in una.', batch: '5 o più output: un mittente che paga molte persone (exchange, pool).',
+            coinjoin: 'Più input e almeno 3 output con esattamente lo stesso importo: monete mescolate per la privacy.', data: 'Ha un\'inscription (Ordinals) o un OP_RETURN (Runes, altri protocolli).'},
+    fam: {legacy: '1… P2PKH (legacy)', p2sh: '3… P2SH', segwit: 'bc1q… SegWit v0', taproot: 'bc1p… Taproot', anchor: 'Anchor (P2A)', opret: 'OP_RETURN (dati)', other: 'Altro', mixed: 'Misto'},
+    s1: 'Che tipo di transazioni', s1d: 'Ogni puntino è una transazione, messa in base a quanti input ha (in orizzontale) e quanti output (in verticale). La posizione dice già la forma: le zone grigie hanno il nome. Il colore mostra quello che la forma non dice: CoinJoin e transazioni di token/dati, oppure il fee rate.',
+    t_tx: 'delle transazioni', t_vb: '{p}% dello spazio (vB)', t_fee: '{p}% delle fee', t_n: '{n} tx',
+    color: 'Colore', c_special: 'CoinJoin / token', c_fee: 'Fee rate', c_normal: 'tutto il resto',
+    zone_single: 'Invio unico', zone_cons: 'Consolidamento', zone_pay: 'Pagamento + resto', zone_batch: 'Pagamento in batch',
+    ax_in: 'Input', ax_out: 'Output', cell: '<b>{a} input → {b} output</b><br>{n} transazioni', cell_cj: 'CoinJoin: {n}', cell_data: 'token/dati: {n}', cell_fee: 'fee rate mediana {f} sat/vB',
+    shown: 'Mostrati {a} puntini su {b}.', clickdot: 'Clicca un puntino per aprire la transazione.',
+    s2: 'Importo e fee', s2d: 'Ogni transazione in base a quanto sposta (totale degli output, resto compreso: il resto del wallet non si distingue con certezza) e a quanto paga. La linea arancione è la mediana per ogni importo.',
+    y: 'In verticale', y_rate: 'Fee rate (sat/vB)', y_pct: 'Fee in % dell\'importo', y_fee: 'Fee (sat)', x_amt: 'Totale degli output (BTC)', median: 'mediana',
+    s3: 'Tipi di input e di output', s3d: 'Da che tipo di indirizzi arrivano i soldi e verso quali vanno. "Per transazione" unisce tutti gli input (o gli output) di una transazione: se sono tutti dello stesso tipo conta lì, altrimenti sotto il mix che contiene.',
+    detail: 'Tipo dettagliato', family: 'Famiglia di indirizzo', per_tx: 'Per transazione', per_item: 'Per singolo input/output',
+    inputs: 'Input (da dove arrivano le monete)', outputs: 'Output (dove vanno)', only: 'solo {t}', others: 'altri mix ({n})',
+    s4: 'Da che tipo a che tipo', s4d: 'Righe: tipo di input. Colonne: tipo di output. Ogni transazione vale 1 in tutto, diviso tra le caselle in proporzione ai suoi input e output: es. 2 input P2WPKH + 1 Taproot e 1 output bc1q + 1 bc1p mettono ⅓ in ciascuna delle due caselle di P2WPKH e ⅙ in ciascuna di Taproot. Così le transazioni miste sono contate in modo giusto e la tabella somma al numero di transazioni.',
+    show: 'Mostra', m_tx: 'Transazioni', m_row: '% della riga', m_col: '% della colonna', total: 'Totale', mcell: '<b>{a} → {b}</b><br>{v} transazioni ({p}% della riga)',
+    s5: 'Gruppi a confronto', s5d: 'Per ogni gruppo: la scatola va dal 25° al 75° percentile, la riga in mezzo è la mediana, i baffi arrivano al 5° e al 95° percentile. Meglio di una nuvola di puntini per confrontare gruppi.',
+    group: 'Gruppi', metric: 'Valore', g_cls: 'Categoria', g_nin: 'Numero di input', g_nout: 'Numero di output', g_fam: 'Tipo di input',
+    m_rate: 'Fee rate (sat/vB)', m_amt: 'Totale degli output (BTC)', m_pct: 'Fee in % dell\'importo', m_vb: 'Dimensione (vB)', m_fee: 'Fee (sat)',
+    box: '<b>{g}</b> · {n} tx<br>mediana {m}<br>25–75%: {a} – {b}<br>5–95%: {c} – {d}',
+    s6: 'Dimensioni', s6d: 'Cosa rende grande una transazione. Di default: input in orizzontale, vB in verticale. Ogni tipo di input aggiunge il suo spazio, quindi i puntini si allineano in "raggi": le barre a destra mostrano lo spazio mediano per input nelle transazioni con un solo tipo di input.',
+    x: 'In orizzontale', perin: 'vB mediani per input (un solo tipo di input)', y_vb: 'Dimensione (vB)', y_bytes: 'Byte', y_wu: 'Peso (WU)', y_wit: 'Quota di witness (%)', x_nin: 'Input', x_nout: 'Output', x_rate: 'Fee rate (sat/vB)',
+    s7: 'Firme', s7d: 'Tutte le firme trovate in mempool, in base al tipo di input che le contiene. Il sighash dice quali parti della transazione la firma blocca; la lunghezza mostra il formato della firma.',
+    cols: 'Colonne', c_sighash: 'Sighash', c_len: 'Lunghezza della firma', c_kind: 'Tipo di firma', scell: '<b>{a}</b> · {b}<br>{v} firme', sigs: 'firme',
+    dot: '<b>{cls}</b><br>{nin} → {nout} · {vb} vB<br>{amt} BTC · fee {fee} sat ({rate} sat/vB)', bytes: 'byte',
+  },
+};
+const CT = CH[LANG] || CH.en;
+const c = (k, v) => fill(String(k.split('.').reduce((o, x) => o?.[x], CT) ?? k.split('.').reduce((o, x) => o?.[x], CH.en) ?? k), v);
+document.title = c('title') + ' · Mempool Explorer';
+for (const id of ['h_title', 'nav_list', 'nav_lab', 'nav_charts']) $(id).textContent = c(id === 'h_title' ? 'title' : id);
+$('lead').textContent = c('lead'); $('refresh').textContent = c('refresh'); $('f_hl_l').textContent = c('hl'); $('loading').textContent = c('loading');
+
+// ======================================================================== data
+const CLS = ['payment', 'single', 'consolidation', 'batch', 'coinjoin', 'data'];
+const FAMS_IN = ['legacy', 'p2sh', 'segwit', 'taproot', 'anchor', 'other'];
+const FAMS_OUT = ['legacy', 'p2sh', 'segwit', 'taproot', 'anchor', 'opret', 'other'];
+const FORM_FAM = {p2pkh: 'legacy', p2sh: 'p2sh', p2sh_p2wpkh: 'p2sh', p2sh_p2wsh: 'p2sh', p2wpkh: 'segwit', p2wsh: 'segwit', tr_key: 'taproot', tr_script: 'taproot', empty: 'anchor', other: 'other'};
+const OUT_FAM = {p2pkh: 'legacy', p2sh: 'p2sh', p2wpkh: 'segwit', p2wsh: 'segwit', p2tr: 'taproot', anchor: 'anchor', op_return: 'opret'};
+const FORMS = ['p2pkh', 'p2sh', 'p2sh_p2wpkh', 'p2sh_p2wsh', 'p2wpkh', 'p2wsh', 'tr_key', 'tr_script', 'empty', 'other'];
+const OUTS = ['p2pkh', 'p2sh', 'p2wpkh', 'p2wsh', 'p2tr', 'anchor', 'op_return', 'bare_multisig', 'p2pk', 'nonstandard'];
+const outFam = t => OUT_FAM[t] || 'other';
+const famLabel = f => c('fam.' + f);
+let D = null;    // columns + derived arrays
+
+function parseCombo(s) { return s ? s.split(',').map(x => { const i = x.lastIndexOf(':'); return [x.slice(0, i), +x.slice(i + 1)]; }) : []; }
+function prepare(d) {
+  const C = d.cols, n = d.n;
+  const inC = d.combos.in.map(parseCombo), outC = d.combos.out.map(parseCombo), sigC = d.combos.sig.map(parseCombo);
+  const inFam = inC.map(l => { const s = new Set(l.map(([t]) => FORM_FAM[t] || 'other')); return s.size === 1 ? [...s][0] : 'mixed'; });
+  const rate = new Float64Array(n), amt = new Float64Array(n), pct = new Float64Array(n), wit = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    rate[i] = C.fee[i] / C.vsize[i]; amt[i] = C.amt[i] / 1e8;
+    pct[i] = C.amt[i] > 0 ? C.fee[i] / C.amt[i] * 100 : NaN; wit[i] = C.size[i] ? C.wit[i] / C.size[i] * 100 : 0;
+  }
+  return {...d, C, n, inC, outC, sigC, inFam, rate, amt, pct, wit};
+}
+
+// highlight filter (one row above the charts)
+function hlOptions() {
+  $('hl').innerHTML = `<option value="">${c('none')}</option><optgroup label="${c('hl_cls')}">` +
+    CLS.map((k, i) => `<option value="c${i}">${c('cls.' + k)}</option>`).join('') + `</optgroup><optgroup label="${c('hl_fam')}">` +
+    [...FAMS_IN, 'mixed'].map(f => `<option value="f${f}">${famLabel(f)}</option>`).join('') + '</optgroup>';
+}
+hlOptions();
+function hlTest() {
+  const v = $('hl').value;
+  if (!v) return null;
+  if (v[0] === 'c') { const k = +v.slice(1); return i => D.C.cls[i] === k; }
+  const f = v.slice(1); return i => D.inFam[D.C.ic[i]] === f;
+}
+function hlLabel() { const o = $('hl').selectedOptions[0]; return $('hl').value ? o.textContent : ''; }
+
+// ======================================================================== helpers
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const DARK = () => matchMedia('(prefers-color-scheme: dark)').matches;
+const RAMP_L = ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac', '#0e3d7e'];
+const RAMP_D = ['#0e3d7e', '#1757ac', '#2370cd', '#338ced', '#6aabf1', '#9dc8f7', '#cce3fd'];
+const ramp = () => DARK() ? RAMP_D : RAMP_L;
+function rampColor(x) {             // x in 0..1
+  const r = ramp(), p = Math.max(0, Math.min(1, x)) * (r.length - 1), i = Math.floor(p), f = p - i;
+  if (i >= r.length - 1) return r[r.length - 1];
+  const a = r[i], b = r[i + 1], h = s => [1, 3, 5].map(k => parseInt(s.slice(k, k + 2), 16));
+  const A = h(a), B = h(b);
+  return 'rgb(' + A.map((v, k) => Math.round(v + (B[k] - v) * f)).join(',') + ')';
+}
+function inkOn(bg) {               // readable text over a ramp colour
+  const m = bg.match(/\d+/g) || [parseInt(bg.slice(1, 3), 16), parseInt(bg.slice(3, 5), 16), parseInt(bg.slice(5, 7), 16)];
+  const [r, g, b] = m.map(Number);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#0D1421' : '#ffffff';
+}
+const quant = (sorted, q) => { if (!sorted.length) return NaN; const p = (sorted.length - 1) * q, i = Math.floor(p); return sorted[i] + (sorted[Math.min(i + 1, sorted.length - 1)] - sorted[i]) * (p - i); };
+function nice(v) {                 // short number for axes and tooltips
+  if (v == null || isNaN(v)) return '–';
+  const a = Math.abs(v);
+  if (a >= 1e6) return fmt(v / 1e6, a >= 1e7 ? 0 : 1) + 'M';
+  if (a >= 1e4) return fmt(v / 1e3, 0) + 'k';
+  if (a >= 100) return fmt(v, 0);
+  if (a >= 1) return fmt(v, a >= 10 ? 1 : 2).replace(/[.,]0+$/, '');
+  if (a === 0) return '0';
+  const d = Math.min(8, Math.ceil(-Math.log10(a)) + 1);
+  return fmt(v, d);
+}
+const tip = $('tip');
+function showTip(e, html) {
+  tip.innerHTML = html; tip.style.display = 'block';
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+function hash01(i) { let x = Math.imul(i + 1, 2654435761) >>> 0; x = (x ^ (x >>> 15)) >>> 0; x = Math.imul(x, 2246822519) >>> 0; x = (x ^ (x >>> 13)) >>> 0; return (x % 100000) / 100000; }
+function setupCanvas(cv, h) {
+  const w = cv.parentElement.clientWidth, r = devicePixelRatio || 1;
+  cv.width = w * r; cv.height = h * r; cv.style.height = h + 'px';
+  const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
+  g.font = '11px Inter, -apple-system, Segoe UI, sans-serif';
+  return [g, w, h];
+}
+function seg(id, opts, val, onChange) {
+  const el = $(id);
+  el.innerHTML = opts.map(([v, l]) => `<button data-v="${v}" class="${v === val ? 'on' : ''}">${l}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); onChange(b.dataset.v); };
+}
+function sel(id, opts, val, onChange) {
+  const el = $(id);
+  el.innerHTML = opts.map(([v, l]) => `<option value="${v}"${v === val ? ' selected' : ''}>${l}</option>`).join('');
+  el.onchange = () => onChange(el.value);
+}
+async function openTxAt(i) {
+  const r = await getJSON(`/api/charts/tx?snap=${D.snap}&i=${i}`);
+  if (r.txid) window.open('/#' + r.txid, '_blank');
+}
+
+// ------------------------------------------------------------------ generic scatter (canvas, log axes)
+function logTicks(lo, hi) {
+  const out = [];
+  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) { const v = 10 ** e; if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
+  return out;
+}
+function linTicks(lo, hi, n = 5) {
+  const step = 10 ** Math.floor(Math.log10((hi - lo) / n)), m = [1, 2, 5, 10].find(k => (hi - lo) / (step * k) <= n) * step;
+  const out = []; for (let v = Math.ceil(lo / m) * m; v <= hi + 1e-9; v += m) out.push(+v.toFixed(10)); return out;
+}
+/* opt: {canvas, h, idx (indices), x(i), y(i), xlog, ylog, xlabel, ylabel, color(i) -> css or null (grey, drawn first), line: [[x,y]...], tip(i)} */
+function scatter(o) {
+  const [g, W, H] = setupCanvas(o.canvas, o.h || 380);
+  const L = 58, R = 14, T = 12, B = 40;
+  const pts = [];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const i of o.idx) {
+    const x = o.x(i), y = o.y(i);
+    if (!isFinite(x) || !isFinite(y) || (o.xlog && x <= 0) || (o.ylog && y <= 0)) continue;
+    pts.push(i); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (!pts.length) { g.fillStyle = css('--muted'); g.fillText('–', W / 2, H / 2); return; }
+  // robust limits: trim 0.2% on each side so one extreme dot doesn't squash the rest
+  const trim = (arr, lo) => { const s = arr.slice().sort((a, b) => a - b); return [s[Math.floor(s.length * 0.002)], s[Math.ceil(s.length * 0.998) - 1]]; };
+  [x0, x1] = trim(pts.map(o.x)); [y0, y1] = trim(pts.map(o.y));
+  if (o.xlog) { x0 = 10 ** Math.floor(Math.log10(x0)); x1 = 10 ** Math.ceil(Math.log10(x1)); } else { const p = (x1 - x0) * 0.04 || 1; x0 = Math.max(o.xmin ?? -Infinity, x0 - p); x1 += p; }
+  if (o.ylog) { y0 = 10 ** Math.floor(Math.log10(y0)); y1 = 10 ** Math.ceil(Math.log10(y1)); } else { const p = (y1 - y0) * 0.04 || 1; y0 = Math.max(o.ymin ?? -Infinity, y0 - p); y1 += p; }
+  const sx = v => L + (o.xlog ? (Math.log10(v) - Math.log10(x0)) / (Math.log10(x1) - Math.log10(x0)) : (v - x0) / (x1 - x0)) * (W - L - R);
+  const sy = v => H - B - (o.ylog ? (Math.log10(v) - Math.log10(y0)) / (Math.log10(y1) - Math.log10(y0)) : (v - y0) / (y1 - y0)) * (H - T - B);
+  // grid + axes
+  g.strokeStyle = css('--grid'); g.lineWidth = 1; g.fillStyle = css('--muted'); g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (const v of o.ylog ? logTicks(y0, y1) : linTicks(y0, y1)) { const y = Math.round(sy(v)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(nice(v), L - 6, y); }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (const v of o.xlog ? logTicks(x0, x1) : linTicks(x0, x1)) { const x = Math.round(sx(v)) + .5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke(); g.fillText(nice(v), x, H - B + 6); }
+  g.strokeStyle = css('--axis'); g.beginPath(); g.moveTo(L, H - B + .5); g.lineTo(W - R, H - B + .5); g.stroke();
+  g.fillStyle = css('--muted'); g.fillText(o.xlabel, (L + W - R) / 2, H - 16);
+  g.save(); g.translate(13, (T + H - B) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText(o.ylabel, 0, 0); g.restore();
+  // points: grey first, coloured on top; cap the number drawn
+  const CAP = 45000, step = pts.length > CAP ? pts.length / CAP : 1;
+  const grey = [], col = [], gray = css('--c-gray');
+  for (const i of pts) (o.color(i) ? col : grey).push(i);
+  const draw = (list, always) => {
+    let k = 0; for (const i of list) {
+      if (!always && step > 1 && (k++ % Math.ceil(step))) continue;
+      const cc = o.color(i); g.fillStyle = cc || gray;
+      const x = sx(o.x(i)) + (o.jx ? o.jx(i) : 0), y = sy(o.y(i)) + (o.jy ? o.jy(i) : 0);
+      g.fillRect(x - 1.5, y - 1.5, 3, 3);
+      hit.push([x, y, i]);
+    }
+  };
+  const hit = [];
+  g.globalAlpha = col.length ? .45 : .55; draw(grey, false);
+  g.globalAlpha = .8; draw(col, col.length < CAP);
+  g.globalAlpha = 1;
+  if (o.line) {
+    g.strokeStyle = css('--c-orange'); g.lineWidth = 2; g.beginPath();
+    o.line.forEach(([x, y], k) => { const X = sx(x), Y = sy(y); k ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
+  }
+  // hover: nearest dot within 8 px
+  const grid = new Map(), cell = 10;
+  for (const h of hit) { const k = Math.floor(h[0] / cell) + ',' + Math.floor(h[1] / cell); (grid.get(k) || grid.set(k, []).get(k)).push(h); }
+  const near = e => {
+    const r = o.canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    let best = null, bd = 64;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const h of grid.get((Math.floor(mx / cell) + a) + ',' + (Math.floor(my / cell) + b)) || []) {
+      const d = (h[0] - mx) ** 2 + (h[1] - my) ** 2; if (d < bd) { bd = d; best = h; }
+    }
+    return best;
+  };
+  o.canvas.onmousemove = e => { const h = near(e); o.canvas.style.cursor = h ? 'pointer' : 'default'; h ? showTip(e, o.tip(h[2])) : hideTip(); };
+  o.canvas.onmouseleave = hideTip;
+  o.canvas.onclick = e => { const h = near(e); if (h) openTxAt(h[2]); };
+  return {drawn: hit.length, total: pts.length};
+}
+const dotTip = i => c('dot', {cls: c('cls.' + CLS[D.C.cls[i]]), nin: D.C.nin[i], nout: D.C.nout[i], vb: fmt(D.C.vsize[i]), amt: btc(D.C.amt[i]), fee: fmt(D.C.fee[i]), rate: rate(D.rate[i])});
+function hlColor() { const t = hlTest(), blue = css('--c-blue'); return t ? (i => t(i) ? blue : null) : (() => blue); }
+function hlLegend() {
+  return $('hl').value ? `<span class="k"><span class="sw" style="background:var(--c-blue)"></span>${esc(hlLabel())}</span><span class="k"><span class="sw" style="background:var(--c-gray)"></span>${c('c_normal')}</span>` : '';
+}
+
+// ======================================================================== layout
+const S = {color: 'special', y2: 'rate', mode3: 'detail', meas3: 'tx', mode4: 'family', show4: 'tx', grp5: 'cls', met5: 'rate', x6: 'nin', y6: 'vb', col7: 'sighash'};
+function card(id, title, desc, ctl, body) {
+  return `<section class="card" id="${id}"><h2>${title}</h2><p class="d">${desc}</p>${ctl ? `<div class="ctl">${ctl}</div>` : ''}${body}</section>`;
+}
+function layout() {
+  $('charts').innerHTML =
+    card('k1', c('s1'), c('s1d'), `${c('color')} <span class="seg" id="s1c"></span>`,
+      `<div class="tiles" id="tiles"></div><div class="plot"><canvas id="cv1"></canvas></div><div class="legend2" id="lg1"></div><div class="note" id="n1"></div>`) +
+    card('k2', c('s2'), c('s2d'), `${c('y')} <span class="seg" id="s2y"></span>`,
+      `<div class="plot"><canvas id="cv2"></canvas></div><div class="legend2" id="lg2"></div><div class="note" id="n2"></div>`) +
+    card('k3', c('s3'), c('s3d'), `<span class="seg" id="s3m"></span><span class="seg" id="s3c"></span>`,
+      `<div class="two"><div><h4 style="margin:0 0 8px">${c('inputs')}</h4><div class="bars" id="b3i"></div></div><div><h4 style="margin:0 0 8px">${c('outputs')}</h4><div class="bars" id="b3o"></div></div></div>`) +
+    card('k4', c('s4'), c('s4d'), `<span class="seg" id="s4m"></span>${c('show')} <span class="seg" id="s4s"></span>`, `<div class="hmwrap" id="hm4"></div>`) +
+    card('k5', c('s5'), c('s5d'), `${c('group')} <select id="s5g"></select> ${c('metric')} <select id="s5m"></select>`, `<div class="plot" id="bx5"></div>`) +
+    card('k6', c('s6'), c('s6d'), `${c('x')} <select id="s6x"></select> ${c('y')} <select id="s6y"></select>`,
+      `<div class="two" style="grid-template-columns:2fr 1fr"><div><div class="plot"><canvas id="cv6"></canvas></div><div class="legend2" id="lg6"></div></div>
+       <div><h4 style="margin:0 0 8px">${c('perin')}</h4><div class="bars" id="b6"></div></div></div>`) +
+    card('k7', c('s7'), c('s7d'), `${c('cols')} <span class="seg" id="s7c"></span>`, `<div class="hmwrap" id="hm7"></div>`);
+  seg('s1c', [['special', c('c_special')], ['fee', c('c_fee')]], S.color, v => { S.color = v; draw1(); });
+  seg('s2y', [['rate', c('y_rate')], ['pct', c('y_pct')], ['fee', c('y_fee')]], S.y2, v => { S.y2 = v; draw2(); });
+  seg('s3m', [['detail', c('detail')], ['family', c('family')]], S.mode3, v => { S.mode3 = v; draw3(); });
+  seg('s3c', [['tx', c('per_tx')], ['item', c('per_item')]], S.meas3, v => { S.meas3 = v; draw3(); });
+  seg('s4m', [['family', c('family')], ['detail', c('detail')]], S.mode4, v => { S.mode4 = v; draw4(); });
+  seg('s4s', [['tx', c('m_tx')], ['row', c('m_row')], ['col', c('m_col')]], S.show4, v => { S.show4 = v; draw4(); });
+  sel('s5g', [['cls', c('g_cls')], ['nin', c('g_nin')], ['nout', c('g_nout')], ['fam', c('g_fam')]], S.grp5, v => { S.grp5 = v; draw5(); });
+  sel('s5m', [['rate', c('m_rate')], ['amt', c('m_amt')], ['pct', c('m_pct')], ['vb', c('m_vb')], ['fee', c('m_fee')]], S.met5, v => { S.met5 = v; draw5(); });
+  sel('s6x', [['nin', c('x_nin')], ['nout', c('x_nout')], ['amt', c('x_amt')], ['rate', c('x_rate')]], S.x6, v => { S.x6 = v; draw6(); });
+  sel('s6y', [['vb', c('y_vb')], ['bytes', c('y_bytes')], ['wu', c('y_wu')], ['wit', c('y_wit')]], S.y6, v => { S.y6 = v; draw6(); });
+  seg('s7c', [['sighash', c('c_sighash')], ['len', c('c_len')], ['kind', c('c_kind')]], S.col7, v => { S.col7 = v; draw7(); });
+}
+const ALL = () => { const a = new Array(D.n); for (let i = 0; i < D.n; i++) a[i] = i; return a; };
+
+// ------------------------------------------------------------------ 1. what kind of transactions
+const BINS = [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 10], [11, 20], [21, 50], [51, 100], [101, 500], [501, 1e9]];
+const binOf = v => BINS.findIndex(([a, b]) => v >= a && v <= b);
+const binLabel = k => { const [a, b] = BINS[k]; return a === b ? String(a) : b > 1e8 ? '>' + (a - 1) : a + '–' + b; };
+function drawTiles() {
+  const n = D.n || 1, cnt = Array(6).fill(0), vb = Array(6).fill(0), fee = Array(6).fill(0);
+  let tvb = 0, tfee = 0;
+  for (let i = 0; i < D.n; i++) { const k = D.C.cls[i]; cnt[k]++; vb[k] += D.C.vsize[i]; fee[k] += D.C.fee[i]; tvb += D.C.vsize[i]; tfee += D.C.fee[i]; }
+  const hv = $('hl').value;
+  $('tiles').innerHTML = CLS.map((k, i) => `<div class="tile${hv === 'c' + i ? ' on' : ''}" data-c="${i}"><div class="k">${c('cls.' + k)}</div>
+    <div class="v">${fmt(cnt[i] / n * 100, 1)}%</div><div class="n">${c('t_tx')} · ${c('t_n', {n: fmt(cnt[i])})}</div>
+    <div class="n">${c('t_vb', {p: fmt(vb[i] / (tvb || 1) * 100, 1)})} · ${c('t_fee', {p: fmt(fee[i] / (tfee || 1) * 100, 1)})}</div>
+    <div class="d">${c('cls_d.' + k)}</div></div>`).join('');
+  $('tiles').onclick = e => { const t = e.target.closest('.tile'); if (!t) return; $('hl').value = $('hl').value === 'c' + t.dataset.c ? '' : 'c' + t.dataset.c; drawAll(); };
+}
+function draw1() {
+  drawTiles();
+  const cv = $('cv1'), [g, W, H] = setupCanvas(cv, 440);
+  const L = 54, R = 12, T = 10, B = 40, nb = BINS.length, cw = (W - L - R) / nb, chh = (H - T - B) / nb;
+  const cx = k => L + k * cw, cy = k => H - B - (k + 1) * chh;
+  // zones (bins: index 0 = 1, 1 = 2, 2 = 3, 3 = 4, 4 = 5 ...)
+  const zone = (x0, x1, y0, y1, label) => {
+    g.fillStyle = css('--zone'); g.fillRect(cx(x0) + 1, cy(y1) + 1, (x1 - x0 + 1) * cw - 2, (y1 - y0 + 1) * chh - 2);
+    g.strokeStyle = css('--zone-line'); g.strokeRect(cx(x0) + 1.5, cy(y1) + 1.5, (x1 - x0 + 1) * cw - 3, (y1 - y0 + 1) * chh - 3);
+    g.fillStyle = css('--muted'); g.textAlign = 'left'; g.textBaseline = 'top'; g.font = '600 11.5px Inter, sans-serif';
+    g.fillText(label, cx(x0) + 7, cy(y1) + 6); g.font = '11px Inter, sans-serif';
+  };
+  zone(0, 1, 0, 0, c('zone_single')); zone(2, nb - 1, 0, 0, c('zone_cons')); zone(0, nb - 1, 1, 3, c('zone_pay')); zone(0, nb - 1, 4, nb - 1, c('zone_batch'));
+  // axes labels
+  g.fillStyle = css('--muted'); g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let k = 0; k < nb; k++) g.fillText(binLabel(k), cx(k) + cw / 2, H - B + 6);
+  g.fillText(c('ax_in'), (L + W - R) / 2, H - 16);
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let k = 0; k < nb; k++) g.fillText(binLabel(k), L - 6, cy(k) + chh / 2);
+  g.save(); g.translate(12, (T + H - B) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText(c('ax_out'), 0, 0); g.restore();
+  // cells
+  const cells = new Map();
+  for (let i = 0; i < D.n; i++) {
+    const a = binOf(D.C.nin[i]), b = binOf(D.C.nout[i]), key = a * 100 + b;
+    let s = cells.get(key); if (!s) cells.set(key, s = {a, b, n: 0, cj: 0, data: 0, rates: []});
+    s.n++; if (D.C.cls[i] === 4) s.cj++; if (D.C.cls[i] === 5) s.data++; s.rates.push(D.rate[i]);
+  }
+  const hl = hlTest();
+  const maxDots = 60000, keep = D.n > maxDots ? maxDots / D.n : 1;
+  const blue = css('--c-blue'), orange = css('--c-orange'), gray = css('--c-gray');
+  const colorOf = i => {
+    if (hl) return hl(i) ? blue : null;
+    if (S.color === 'fee') return rampColor(Math.log10(Math.max(1, D.rate[i])) / Math.log10(200));
+    return D.C.cls[i] === 4 ? blue : D.C.cls[i] === 5 ? orange : null;
+  };
+  const colors = ALL().map(colorOf);
+  const order = ALL().sort((x, y) => (colors[x] ? 1 : 0) - (colors[y] ? 1 : 0));
+  let drawn = 0;
+  for (const i of order) {
+    const col = colors[i];
+    if (!col && keep < 1 && hash01(i) > keep) continue;
+    const a = binOf(D.C.nin[i]), b = binOf(D.C.nout[i]);
+    const x = cx(a) + 4 + hash01(i) * (cw - 8), y = cy(b) + 4 + hash01(i + 7919) * (chh - 8);
+    g.globalAlpha = col ? .85 : .45; g.fillStyle = col || gray;
+    g.beginPath(); g.arc(x, y, col ? 2.2 : 1.7, 0, 6.283); g.fill(); drawn++;
+  }
+  g.globalAlpha = 1;
+  // legend
+  $('lg1').innerHTML = hl ? hlLegend() : S.color === 'fee'
+    ? `${c('c_fee')}: 1 <span class="ramp" style="background:linear-gradient(90deg,${ramp().join(',')})"></span> 200+ sat/vB`
+    : `<span class="k"><span class="sw" style="background:var(--c-blue)"></span>${c('cls.coinjoin')}</span><span class="k"><span class="sw" style="background:var(--c-orange)"></span>${c('cls.data')}</span><span class="k"><span class="sw" style="background:var(--c-gray)"></span>${c('c_normal')}</span>`;
+  $('n1').textContent = drawn < D.n ? c('shown', {a: fmt(drawn), b: fmt(D.n)}) : '';
+  cv.onmousemove = e => {
+    const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    const a = Math.floor((mx - L) / cw), b = Math.floor((H - B - my) / chh), s = cells.get(a * 100 + b);
+    if (a < 0 || b < 0 || a >= nb || b >= nb || !s) return hideTip();
+    s.rates.sort((x, y) => x - y);
+    showTip(e, c('cell', {a: binLabel(a), b: binLabel(b), n: fmt(s.n)}) + (s.cj ? '<br>' + c('cell_cj', {n: fmt(s.cj)}) : '') +
+      (s.data ? '<br>' + c('cell_data', {n: fmt(s.data)}) : '') + '<br>' + c('cell_fee', {f: rate(quant(s.rates, .5))}));
+  };
+  cv.onmouseleave = hideTip;
+}
+
+// ------------------------------------------------------------------ 2. amount and fee
+function draw2() {
+  const yf = {rate: i => D.rate[i], pct: i => D.pct[i], fee: i => D.C.fee[i]}[S.y2];
+  const idx = ALL().filter(i => D.amt[i] > 0);
+  // median line by amount (log bins of 1/4 decade)
+  const bins = new Map();
+  for (const i of idx) { const y = yf(i); if (!(y > 0)) continue; const k = Math.floor(Math.log10(D.amt[i]) * 4); (bins.get(k) || bins.set(k, []).get(k)).push(y); }
+  const line = [...bins.entries()].filter(([, v]) => v.length >= 15).sort((a, b) => a[0] - b[0])
+    .map(([k, v]) => [10 ** ((k + .5) / 4), quant(v.sort((a, b) => a - b), .5)]);
+  const r = scatter({canvas: $('cv2'), h: 400, idx, x: i => D.amt[i], y: yf, xlog: true, ylog: true, xlabel: c('x_amt'),
+                     ylabel: c('y_' + S.y2), color: hlColor(), line, tip: dotTip});
+  $('lg2').innerHTML = hlLegend() + `<span class="k"><span style="display:inline-block;width:16px;height:2px;background:var(--c-orange)"></span>${c('median')}</span>`;
+  $('n2').textContent = (r && r.drawn < r.total ? c('shown', {a: fmt(r.drawn), b: fmt(r.total)}) + ' ' : '') + c('clickdot');
+}
+
+// ------------------------------------------------------------------ 3. input and output types
+function typeName(t, isIn, mode) {
+  if (mode === 'family') return famLabel(isIn ? (FORM_FAM[t] || 'other') : outFam(t));
+  return isIn ? formLabel(t) : outLabel(t);
+}
+function bars3(el, combos, col, isIn) {
+  const mode = S.mode3, m = new Map(), countTx = new Map();
+  for (let i = 0; i < D.n; i++) { const k = D.C[col][i]; countTx.set(k, (countTx.get(k) || 0) + 1); }
+  let total = 0;
+  for (const [k, ntx] of countTx) {
+    const parts = combos[k];
+    if (S.meas3 === 'item') {
+      for (const [t, n] of parts) { const name = typeName(t, isIn, mode); m.set(name, (m.get(name) || 0) + n * ntx); total += n * ntx; }
+    } else {
+      const names = [...new Set(parts.map(([t]) => typeName(t, isIn, mode)))].sort();
+      const name = names.length === 1 ? names[0] : names.join(' + ');
+      const e = m.get(name) || m.set(name, 0).get(name); m.set(name, e + ntx); total += ntx;
+    }
+  }
+  let rows = [...m.entries()].sort((a, b) => b[1] - a[1]);
+  const MAX = 12;
+  if (rows.length > MAX) { const rest = rows.slice(MAX - 1); rows = rows.slice(0, MAX - 1).concat([[c('others', {n: rest.length}), rest.reduce((a, r) => a + r[1], 0), true]]); }
+  const top = Math.max(...rows.map(r => r[1]), 1);
+  el.innerHTML = rows.map(([name, v, other]) => {
+    const mixed = other || name.includes(' + ');
+    return `<div class="bar2${mixed ? ' mixed' : ''}" title="${esc(name)}"><div class="lab">${esc(name)}</div><div class="track"><div class="fill" style="width:${v / top * 100}%"></div></div>
+      <div class="num">${fmt(v / (total || 1) * 100, 1)}% · ${fmt(v)}</div></div>`;
+  }).join('');
+}
+function draw3() { bars3($('b3i'), D.inC, 'ic', true); bars3($('b3o'), D.outC, 'oc', false); }
+
+// ------------------------------------------------------------------ 4. matrix input type -> output type
+function draw4() {
+  const fam = S.mode4 === 'family';
+  const rowsK = fam ? [...FAMS_IN] : [...FORMS], colsK = fam ? [...FAMS_OUT] : [...OUTS, 'witness_future'];
+  const ri = t => rowsK.indexOf(fam ? (FORM_FAM[t] || 'other') : (FORMS.includes(t) ? t : 'other'));
+  const ci = t => colsK.indexOf(fam ? outFam(t) : (t.startsWith('witness_v') ? 'witness_future' : OUTS.includes(t) ? t : 'nonstandard'));
+  const M = rowsK.map(() => colsK.map(() => 0));
+  const pair = new Map();
+  for (let i = 0; i < D.n; i++) { const k = D.C.ic[i] * 100000 + D.C.oc[i]; pair.set(k, (pair.get(k) || 0) + 1); }
+  for (const [k, ntx] of pair) {
+    const ins = D.inC[Math.floor(k / 100000)], outs = D.outC[k % 100000];
+    const nin = ins.reduce((a, x) => a + x[1], 0) || 1, nout = outs.reduce((a, x) => a + x[1], 0) || 1;
+    for (const [ti, a] of ins) for (const [to, b] of outs) { const r = ri(ti), cc = ci(to); if (r >= 0 && cc >= 0) M[r][cc] += ntx * (a / nin) * (b / nout); }
+  }
+  const rowT = M.map(r => r.reduce((a, b) => a + b, 0)), colT = colsK.map((_, j) => M.reduce((a, r) => a + r[j], 0));
+  const keepR = rowsK.map((_, i) => rowT[i] > 0), keepC = colsK.map((_, j) => colT[j] > 0);
+  const val = (i, j) => S.show4 === 'row' ? M[i][j] / (rowT[i] || 1) * 100 : S.show4 === 'col' ? M[i][j] / (colT[j] || 1) * 100 : M[i][j];
+  let vmax = 0; M.forEach((r, i) => r.forEach((_, j) => { if (keepR[i] && keepC[j]) vmax = Math.max(vmax, val(i, j)); }));
+  const rl = k => fam ? famLabel(k) : formLabel(k), cl = k => fam ? famLabel(k) : k === 'witness_future' ? fill(lb().out.witness_future, {v: '2–16'}) : outLabel(k);
+  const show = v => S.show4 === 'tx' ? (v >= 10 ? fmt(v, 0) : fmt(v, 1)) : fmt(v, 1) + '%';
+  let h = '<table class="hm"><thead><tr><th></th>' + colsK.map((k, j) => keepC[j] ? `<th>${esc(cl(k))}</th>` : '').join('') + `<th class="tot">${c('total')}</th></tr></thead><tbody>`;
+  rowsK.forEach((k, i) => {
+    if (!keepR[i]) return;
+    h += `<tr><th>${esc(rl(k))}</th>` + colsK.map((kk, j) => {
+      if (!keepC[j]) return '';
+      const v = val(i, j);
+      if (M[i][j] < 0.05) return `<td class="z" data-r="${i}" data-c="${j}">·</td>`;
+      const bg = rampColor(Math.log1p(v) / Math.log1p(vmax || 1));
+      return `<td style="background:${bg};color:${inkOn(bg)}" data-r="${i}" data-c="${j}">${show(v)}</td>`;
+    }).join('') + `<td class="tot">${fmt(rowT[i], 0)}</td></tr>`;
+  });
+  h += `<tr><th class="tot">${c('total')}</th>` + colsK.map((_, j) => keepC[j] ? `<td class="tot">${fmt(colT[j], 0)}</td>` : '').join('') + `<td class="tot">${fmt(D.n)}</td></tr></tbody></table>`;
+  $('hm4').innerHTML = h;
+  $('hm4').onmousemove = e => {
+    const td = e.target.closest('td[data-r]'); if (!td) return hideTip();
+    const i = +td.dataset.r, j = +td.dataset.c;
+    showTip(e, c('mcell', {a: esc(rl(rowsK[i])), b: esc(cl(colsK[j])), v: fmt(M[i][j], 1), p: fmt(M[i][j] / (rowT[i] || 1) * 100, 1)}));
+  };
+  $('hm4').onmouseleave = hideTip;
+}
+
+// ------------------------------------------------------------------ 5. groups compared (box plots, SVG)
+const NBUCK = [[1, 1], [2, 2], [3, 4], [5, 10], [11, 50], [51, 1e9]];
+const nbLabel = ([a, b]) => a === b ? String(a) : b > 1e8 ? '>' + (a - 1) : a + '–' + b;
+function draw5() {
+  const metric = {rate: i => D.rate[i], amt: i => D.amt[i], pct: i => D.pct[i], vb: i => D.C.vsize[i], fee: i => D.C.fee[i]}[S.met5];
+  let groups;
+  if (S.grp5 === 'cls') groups = CLS.map((k, j) => [c('cls.' + k), i => D.C.cls[i] === j]);
+  else if (S.grp5 === 'fam') groups = [...FAMS_IN, 'mixed'].map(f => [famLabel(f), i => D.inFam[D.C.ic[i]] === f]);
+  else { const col = S.grp5 === 'nin' ? 'nin' : 'nout'; groups = NBUCK.map(b => [nbLabel(b), i => D.C[col][i] >= b[0] && D.C[col][i] <= b[1]]); }
+  const vals = groups.map(() => []);
+  for (let i = 0; i < D.n; i++) { const v = metric(i); if (!(v > 0)) continue; for (let g = 0; g < groups.length; g++) if (groups[g][1](i)) { vals[g].push(v); break; } }
+  const stats = groups.map(([name], g) => { const s = vals[g].sort((a, b) => a - b); return {name, n: s.length, q: [.05, .25, .5, .75, .95].map(q => quant(s, q))}; }).filter(s => s.n > 0);
+  const W = $('bx5').clientWidth || 900, rowH = 34, L = 190, R = 24, T = 8, H = T + stats.length * rowH + 36;
+  let lo = Math.min(...stats.map(s => s.q[0])), hi = Math.max(...stats.map(s => s.q[4]));
+  lo = 10 ** Math.floor(Math.log10(Math.max(lo, 1e-8))); hi = 10 ** Math.ceil(Math.log10(Math.max(hi, lo * 10)));
+  const sx = v => L + (Math.log10(Math.max(v, lo)) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) * (W - L - R);
+  let svg = `<svg width="${W}" height="${H}" style="display:block;font:11px Inter,sans-serif">`;
+  for (const v of logTicks(lo, hi)) svg += `<line x1="${sx(v)}" x2="${sx(v)}" y1="${T}" y2="${H - 30}" stroke="var(--grid)"/><text x="${sx(v)}" y="${H - 16}" text-anchor="middle" fill="var(--muted)">${nice(v)}</text>`;
+  stats.forEach((s, k) => {
+    const y = T + k * rowH + rowH / 2, [p5, p25, p50, p75, p95] = s.q.map(sx);
+    svg += `<g data-k="${k}" style="cursor:default"><rect x="0" y="${y - rowH / 2}" width="${W}" height="${rowH}" fill="transparent"/>
+      <text x="${L - 12}" y="${y}" text-anchor="end" dominant-baseline="middle" fill="var(--text)" font-weight="600" font-size="12">${esc(s.name)}</text>
+      <text x="${L - 12}" y="${y + 12}" text-anchor="end" dominant-baseline="middle" fill="var(--muted)" font-size="10.5">${fmt(s.n)} tx</text>
+      <line x1="${p5}" x2="${p95}" y1="${y}" y2="${y}" stroke="var(--c-gray)" stroke-width="2"/>
+      <rect x="${p25}" y="${y - 9}" width="${Math.max(2, p75 - p25)}" height="18" rx="4" fill="var(--c-blue)" opacity=".85"/>
+      <line x1="${p50}" x2="${p50}" y1="${y - 11}" y2="${y + 11}" stroke="var(--surface)" stroke-width="3"/><line x1="${p50}" x2="${p50}" y1="${y - 11}" y2="${y + 11}" stroke="var(--text)" stroke-width="2"/></g>`;
+  });
+  svg += `<text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle" fill="var(--muted)">${esc(c('m_' + S.met5))}</text></svg>`;
+  $('bx5').innerHTML = svg;
+  $('bx5').onmousemove = e => {
+    const gEl = e.target.closest('g[data-k]'); if (!gEl) return hideTip();
+    const s = stats[+gEl.dataset.k], [a, b, m, d, f] = s.q.map(nice);
+    showTip(e, c('box', {g: esc(s.name), n: fmt(s.n), m, a: b, b: d, c: a, d: f}));
+  };
+  $('bx5').onmouseleave = hideTip;
+}
+
+// ------------------------------------------------------------------ 6. size
+function draw6() {
+  const xf = {nin: i => D.C.nin[i], nout: i => D.C.nout[i], amt: i => D.amt[i], rate: i => D.rate[i]}[S.x6];
+  const yf = {vb: i => D.C.vsize[i], bytes: i => D.C.size[i], wu: i => D.C.weight[i], wit: i => D.wit[i]}[S.y6];
+  const xlog = true, ylog = S.y6 !== 'wit';
+  const jit = (S.x6 === 'nin' || S.x6 === 'nout') ? (i => (hash01(i) - .5) * 6) : null;
+  const r = scatter({canvas: $('cv6'), h: 420, idx: ALL(), x: xf, y: yf, xlog, ylog, ymin: 0, xlabel: c('x_' + S.x6) , ylabel: c('y_' + S.y6),
+                     color: hlColor(), jx: jit, tip: dotTip});
+  $('lg6').innerHTML = hlLegend() + (r && r.drawn < r.total ? ' ' + c('shown', {a: fmt(r.drawn), b: fmt(r.total)}) : '');
+  // median vB per input, single-type transactions
+  const per = new Map();
+  for (let i = 0; i < D.n; i++) { const f = D.inFam[D.C.ic[i]]; if (f === 'mixed' || f === 'anchor') continue; (per.get(f) || per.set(f, []).get(f)).push(D.C.vsize[i] / D.C.nin[i]); }
+  const rows = FAMS_IN.filter(f => per.has(f)).map(f => [f, quant(per.get(f).sort((a, b) => a - b), .5), per.get(f).length]);
+  const top = Math.max(...rows.map(r => r[1]), 1);
+  $('b6').innerHTML = rows.map(([f, v, n]) => `<div class="bar2" title="${fmt(n)} tx"><div class="lab">${esc(famLabel(f))}</div><div class="track"><div class="fill" style="width:${v / top * 100}%"></div></div><div class="num">${fmt(v, 0)} vB</div></div>`).join('');
+}
+
+// ------------------------------------------------------------------ 7. signatures
+function draw7() {
+  const rows = [], cols = [], M = new Map(), cnt = new Map();
+  for (let i = 0; i < D.n; i++) { const k = D.C.sc[i]; cnt.set(k, (cnt.get(k) || 0) + 1); }
+  for (const [k, ntx] of cnt) for (const [key, n] of D.sigC[k]) {
+    const [form, kind, sh, len] = key.split(';');
+    const col = S.col7 === 'sighash' ? sh : S.col7 === 'kind' ? kind : `${len} ${c('bytes')} (${kind})`;
+    if (!rows.includes(form)) rows.push(form); if (!cols.includes(col)) cols.push(col);
+    const mk = form + '\u0000' + col; M.set(mk, (M.get(mk) || 0) + n * ntx);
+  }
+  const rowT = r => cols.reduce((a, cc) => a + (M.get(r + '\u0000' + cc) || 0), 0), colT = cc => rows.reduce((a, r) => a + (M.get(r + '\u0000' + cc) || 0), 0);
+  rows.sort((a, b) => FORMS.indexOf(a) - FORMS.indexOf(b));
+  const SH = ['ALL', 'DEFAULT', 'SINGLE|ANYONECANPAY', 'ALL|ANYONECANPAY', 'SINGLE', 'NONE', 'NONE|ANYONECANPAY'];
+  cols.sort((a, b) => S.col7 === 'sighash' ? (SH.indexOf(a) + 99 * (SH.indexOf(a) < 0)) - (SH.indexOf(b) + 99 * (SH.indexOf(b) < 0)) : colT(b) - colT(a));
+  if (!rows.length) { $('hm7').innerHTML = `<div class="loading">${c('empty')}</div>`; return; }
+  const vmax = Math.max(...M.values());
+  const colName = cc => (S.col7 === 'sighash' ? sighashLabel(cc) : cc).replace(/\|/g, '|\u200b');
+  let h = '<table class="hm"><thead><tr><th></th>' + cols.map(cc => `<th>${esc(colName(cc))}</th>`).join('') + `<th class="tot">${c('total')}</th></tr></thead><tbody>`;
+  for (const r of rows) {
+    h += `<tr><th>${esc(formLabel(r))}</th>` + cols.map(cc => {
+      const v = M.get(r + '\u0000' + cc) || 0;
+      if (!v) return `<td class="z">·</td>`;
+      const bg = rampColor(Math.log1p(v) / Math.log1p(vmax));
+      return `<td style="background:${bg};color:${inkOn(bg)}" data-r="${esc(r)}" data-c="${esc(cc)}">${fmt(v)}</td>`;
+    }).join('') + `<td class="tot">${fmt(rowT(r))}</td></tr>`;
+  }
+  h += `<tr><th class="tot">${c('total')}</th>` + cols.map(cc => `<td class="tot">${fmt(colT(cc))}</td>`).join('') + '<td></td></tr></tbody></table>';
+  $('hm7').innerHTML = h;
+  $('hm7').onmousemove = e => {
+    const td = e.target.closest('td[data-r]'); if (!td) return hideTip();
+    showTip(e, c('scell', {a: esc(formLabel(td.dataset.r)), b: esc(colName(td.dataset.c)), v: fmt(M.get(td.dataset.r + '\u0000' + td.dataset.c))}));
+  };
+  $('hm7').onmouseleave = hideTip;
+}
+
+// ======================================================================== load
+function drawAll() { if (!D || !D.n) return; draw1(); draw2(); draw3(); draw4(); draw5(); draw6(); draw7(); }
+let BUSY = false;
+async function load() {
+  if (BUSY) return; BUSY = true;
+  try {
+    const d = await getJSON('/api/charts');
+    D = prepare(d);
+    $('stamp').textContent = c('updated', {n: fmt(D.n), t: new Date().toLocaleTimeString(LOC)});
+    if (!D.n) { $('charts').innerHTML = `<div class="loading">${c('empty')}</div>`; return; }
+    if (!$('k1')) layout();
+    drawAll();
+  } catch (e) { $('stamp').textContent = t('server_down', {err: e.message}); }
+  finally { BUSY = false; }
+}
+$('hl').onchange = drawAll;
+$('refresh').onclick = load;
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawAll, 150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+mountChrome(load);
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# Mempool Explorer
+# ₿ Mempool Explorer
 
 A local, read-only explorer for the mempool of **your own Bitcoin node**.
 It lists every unconfirmed transaction live and shows everything inside each one.
@@ -35,6 +35,17 @@ A **Lab** page reads the raw hex field by field, counts every feature across the
 
 ![Lab: census](docs/lab-census.png)
 ![Lab: hex](docs/lab-hex.png)
+
+**Charts**
+- *What kind of transactions*: every transaction is placed by its number of inputs and outputs. Labelled zones show single sends, consolidations, payments with change and batch payments. The colour marks CoinJoins and token/data transactions, or the fee rate. These classes are guesses from the shape of each transaction.
+- *Amount and fee*: total moved against the fee rate, the fee in % of the amount or the fee in sat, with a median line. Click a dot to open the transaction.
+- *Input and output types*: per transaction (a mix of types counts as a mix) or per single input/output, by detailed type or by address family (1…, 3…, bc1q…, bc1p…).
+- *From which type to which type*: a matrix of input type → output type. Each transaction is worth 1, split fairly among its types.
+- *Groups compared*: box plots of fee rate, amount, fee % or size, grouped by class, number of inputs or outputs, or input type.
+- *Size*: what makes a transaction big, with selectable axes and the median vB per input of each input type.
+- *Signatures*: sighash, signature length and signature type, by input type.
+
+![Charts](docs/charts.png)
 
 ## Quick start
 
@@ -161,12 +172,12 @@ At start the explorer analyses up to 10,000 new transactions every 2 seconds, so
 
 If you find this useful, you can send a tip. Se ti è utile, puoi lasciare una donazione:
 
-| ⚡ Lightning (BOLT12) |  Bitcoin on-chain |
+| ⚡ Lightning (BOLT12) | ₿ Bitcoin on-chain |
 |:---:|:---:|
 | <img src="ln_add.jpg" width="280"> | <img src="l1_add.jpg" width="280"> |
 
-**⚡ Lightning (BOLT12):**
-`lno1pgy5gmmwv9axjmmwv5gwuquxfmcztl0gldv8mxy3sm8x5jscdz27u39fy6luxu8zcdn9j73l3up3709muec92jxkzakemjdz4yazyj78znhm6lde4uy07qp03s2jlqgzq0vx0hr84hdmccewhtt8x8gffyvap4yltk2gr6306ywjgfq3tev57qpnjqgexatgfwv78zlygc00ncvczc0754wqhlt76cggprfmu02fuvpmefwzvdq8letvzhlkzqgngul6mc93zgpyq8yvms80w2h50wjuwdv9qawx3v3zse69mcv3t066rnh4x8eav8cqxfqctly72peccvd7txgvz2a0lrhyna3snc87lvh0sufjhjgwfdj8vljxmmhjzec4f23y0pqwy36cj07wp5`
+**⚡ Lightning:**
+`lno1pgqppmsrse80qf0aara4slvcjxrvu6j2rp5ftmjy4yntlsmsutpkvkt6878syu5xkpfjeu6jerpgex2eedf5ymrjlshnvtpf23c37l2y3mahdn00qgp4kx0g0p8m925hvv45h253dvydzfvpf86vvc3lgh704djm75ka8wsqxdwyetyyljkjgg28vuc93ne007fqwn3yd22f36rymfgrvux5envzshwq84jwv2yq0y42jcyad9jr05srh60qxntfaa4yjeqtp0dhnnjxu77z3kq4xgzrth6unh0a7s3yx8hfy48xqqepzgt2jad7xrd08hknn4ms2tdzs7d0q9whjkwgk3c6scwck57hvmdydg463kzawqc6lag55dve7hkj53jq`
 
 **On-chain:**
 `bc1pyfz6hv0krdauc82jcagsupwmm4psr9jtx05mvkzfykq26xa8agvqlayhdv`
@@ -195,7 +206,7 @@ python3 mempool_explorer.py --demo     # prova con una mempool finta
 python3 mempool_explorer.py            # usa il tuo nodo
 ```
 
-Il browser si apre da solo su <http://127.0.0.1:8080>.
+Il browser si apre da solo su <http://127.0.0.1:8080>. Le pagine sono tre: la lista della mempool, il Laboratorio e i Grafici (tipi di transazione, importo e fee, tipi di input e output, matrice da tipo a tipo, gruppi a confronto, dimensioni, firme).
 
 ### Avvio senza terminale
 
