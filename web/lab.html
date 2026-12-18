@@ -181,7 +181,7 @@
   <div class="banner" id="banner"></div>
   <p class="lead" id="lead"></p>
 
-  <div class="tabs" id="tabs"><button data-t="all" class="on" id="tab_all"></button><button data-t="one" id="tab_one"></button></div>
+  <div class="tabs" id="tabs"><button data-t="all" class="on" id="tab_all"></button><button data-t="one" id="tab_one"></button><button data-t="addr" id="tab_addr"></button></div>
 
   <section id="t-all" class="cen">
     <div class="card">
@@ -190,6 +190,10 @@
       <div class="summary" id="csum"></div>
     </div>
     <div id="census"></div>
+  </section>
+
+  <section id="t-addr" class="hidden">
+    <div class="card"><h2 id="addr_h"></h2><p class="d" id="addr_d"></p><div class="fields" style="max-height:none"><table id="addr_t"></table></div><p class="d" id="addr_f" style="margin-top:10px"></p></div>
   </section>
 
   <section id="t-one" class="hidden">
@@ -389,8 +393,15 @@ $('census').addEventListener('click', e => {
 });
 function showTab(x) {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === x));
-  $('t-all').classList.toggle('hidden', x !== 'all'); $('t-one').classList.toggle('hidden', x !== 'one');
+  for (const k of ['all', 'one', 'addr']) $('t-' + k).classList.toggle('hidden', x !== k);
 }
+// address types compared
+(() => {
+  const A = LT.addr || LAB.en.addr;
+  $('tab_addr').textContent = A.tab; $('addr_h').textContent = A.h; $('addr_d').textContent = A.d; $('addr_f').textContent = A.foot;
+  $('addr_t').innerHTML = '<thead><tr>' + A.cols.map(x => `<th>${esc(x)}</th>`).join('') + '</tr></thead><tbody>' +
+    A.rows.map(r => '<tr>' + r.map((x, j) => `<td${j === 0 ? ' style="font-weight:700"' : j === 1 ? ' class="mono"' : ''}>${esc(x)}</td>`).join('') + '</tr>').join('') + '</tbody>';
+})();
 $('tabs').addEventListener('click', e => { if (e.target.dataset.t) showTab(e.target.dataset.t); });
 
 // ------------------------------------------------------------------ rarity of one tx
@@ -632,6 +643,7 @@ $('usehex').onclick = () => {
 mountChrome(loadCensus);
 renderCatalog();
 loadCensus(); setInterval(() => { if (!$('t-all').classList.contains('hidden')) loadCensus(); }, 15000);
+if (location.hash === '#addresses') showTab('addr');
 if (/^#[0-9a-f]{64}$/.test(location.hash)) { showTab('one'); $('txid').value = location.hash.slice(1); examine('id=' + location.hash.slice(1)); }
 </script>
 </body>

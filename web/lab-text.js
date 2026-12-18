@@ -225,6 +225,21 @@ en: {
     afs: ['Anti-fee-sniping', 'locktime = current height (or a little less)', 'used by Bitcoin Core and other wallets'],
     fingerprint: ['Wallet fingerprint', 'version, sequence, input/output order (BIP69), address types', 'may hint at the software used'],
   },
+  addr: {
+    tab: 'Address types', h: 'Address types compared',
+    d: 'What changes between the kinds of address. The space an input takes decides how much it costs to spend that coin: SegWit and Taproot put signatures in the witness, which weighs a quarter, so their inputs are much cheaper. Sizes are the typical ones (single signature, compressed key) and can vary by a few vB.',
+    cols: ['Type', 'Address starts with', 'Since', 'Output (vB)', 'Input to spend it (vB)', 'Signature', 'Witness', 'What it means'],
+    rows: [
+      ['P2PK', 'no address (the public key is in the output)', '2009', '44', '≈ 114', 'ECDSA', 'no', 'The very first type (Satoshi\'s coins). The public key is visible before spending.'],
+      ['P2PKH', '1…', '2009', '34', '≈ 148', 'ECDSA', 'no', 'Legacy: pays to the hash of a key. The most expensive single-key input today.'],
+      ['P2SH', '3…', '2012 (BIP16)', '32', '≈ 297 (multisig 2-of-3)', 'ECDSA', 'no', 'Pays to the hash of a script (often multisig); the script is revealed only when spending.'],
+      ['P2SH-P2WPKH', '3…', '2017 (BIP141)', '32', '≈ 91', 'ECDSA', 'yes', 'SegWit wrapped in a 3… address, for wallets that could not send to bc1. Cheaper than legacy, dearer than native SegWit.'],
+      ['P2WPKH', 'bc1q… (42 characters)', '2017 (BIP141, BIP173)', '31', '≈ 68', 'ECDSA', 'yes', 'Native SegWit with one key: today the most common input in the mempool.'],
+      ['P2WSH', 'bc1q… (62 characters)', '2017 (BIP141)', '43', '≈ 104 (multisig 2-of-3)', 'ECDSA', 'yes', 'Native SegWit with a script: multisig, Lightning channels, timelocks.'],
+      ['P2TR', 'bc1p…', '2021 (BIP341, BIP350)', '43', '≈ 57.5 (key path)', 'Schnorr', 'yes', 'Taproot: the cheapest single-key input. A tree of scripts can hide behind the key and nobody sees it unless a script is used.'],
+    ],
+    foot: 'Address encodings: base58 (1…, 3…) has no error correction for typos; bech32 (bc1q…) and bech32m (bc1p…) detect mistakes and are case-insensitive.',
+  },
 },
 
 it: {
@@ -448,6 +463,21 @@ it: {
     batch: ['Consolidamento / batch', 'molti input → 1 output; 1 input → molti output', 'tipico di exchange e wallet'],
     afs: ['Anti-fee-sniping', 'locktime = altezza attuale (o poco meno)', 'usato da Bitcoin Core e altri wallet'],
     fingerprint: ['Impronta del wallet', 'versione, sequence, ordine di input/output (BIP69), tipi di indirizzo', 'può suggerire il software usato'],
+  },
+  addr: {
+    tab: 'Tipi di indirizzo', h: 'Tipi di indirizzo a confronto',
+    d: 'Cosa cambia tra i vari tipi di indirizzo. Lo spazio di un input decide quanto costa spendere quella moneta: SegWit e Taproot mettono le firme nel witness, che pesa un quarto, quindi i loro input costano molto meno. Le dimensioni sono quelle tipiche (firma singola, chiave compressa) e possono variare di qualche vB.',
+    cols: ['Tipo', 'L\'indirizzo inizia con', 'Dal', 'Output (vB)', 'Input per spenderlo (vB)', 'Firma', 'Witness', 'Cosa significa'],
+    rows: [
+      ['P2PK', 'nessun indirizzo (la chiave pubblica è nell\'output)', '2009', '44', '≈ 114', 'ECDSA', 'no', 'Il primissimo tipo (monete di Satoshi). La chiave pubblica si vede prima ancora di spendere.'],
+      ['P2PKH', '1…', '2009', '34', '≈ 148', 'ECDSA', 'no', 'Legacy: paga all\'hash di una chiave. Oggi l\'input a chiave singola più costoso.'],
+      ['P2SH', '3…', '2012 (BIP16)', '32', '≈ 297 (multisig 2-di-3)', 'ECDSA', 'no', 'Paga all\'hash di uno script (spesso multisig); lo script si rivela solo quando si spende.'],
+      ['P2SH-P2WPKH', '3…', '2017 (BIP141)', '32', '≈ 91', 'ECDSA', 'sì', 'SegWit dentro un indirizzo 3…, per i wallet che non sapevano mandare a bc1. Costa meno del legacy, più del SegWit nativo.'],
+      ['P2WPKH', 'bc1q… (42 caratteri)', '2017 (BIP141, BIP173)', '31', '≈ 68', 'ECDSA', 'sì', 'SegWit nativo con una chiave: oggi l\'input più comune in mempool.'],
+      ['P2WSH', 'bc1q… (62 caratteri)', '2017 (BIP141)', '43', '≈ 104 (multisig 2-di-3)', 'ECDSA', 'sì', 'SegWit nativo con uno script: multisig, canali Lightning, timelock.'],
+      ['P2TR', 'bc1p…', '2021 (BIP341, BIP350)', '43', '≈ 57,5 (key path)', 'Schnorr', 'sì', 'Taproot: l\'input a chiave singola più economico. Dietro la chiave può nascondersi un albero di script che nessuno vede, a meno che uno script venga usato.'],
+    ],
+    foot: 'Codifiche degli indirizzi: base58 (1…, 3…) non corregge gli errori di battitura; bech32 (bc1q…) e bech32m (bc1p…) rilevano gli errori e non distinguono maiuscole e minuscole.',
   },
 },
 };
