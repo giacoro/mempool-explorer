@@ -1,0 +1,23 @@
+# Mempool Explorer settings.
+# Copy this file to explorer.conf (next to mempool_explorer.py) and fill in what you need.
+# Empty values are detected automatically. explorer.conf is in .gitignore: never commit it.
+# You can also change these from the web page (Settings), which writes explorer.conf for you.
+
+[node]
+# RPC address. Empty = http://127.0.0.1:<default port of the network>/
+rpc_url =
+
+# Option A (default): the .cookie file Bitcoin Core writes at every start.
+# Set the data directory (the folder with bitcoin.conf) or the cookie path directly.
+#   Linux:   ~/.bitcoin
+#   macOS:   ~/Library/Application Support/Bitcoin
+#   Windows: C:\Users\<you>\AppData\Roaming\Bitcoin
+datadir =
+cookie =
+
+# Option B: if bitcoin.conf has rpcuser/rpcpassword (then no cookie is created).
+rpc_user =
+rpc_password =
+
+# main, test, testnet4, signet or regtest. Empty = detected from where the cookie is.
+network =

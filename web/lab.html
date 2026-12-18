@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab · Mempool Explorer</title>
+<meta name="token" content="__TOKEN__">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f4f2; --surface: #ffffff; --surface-2: #f8f8f6; --border: #e3e3df; --line: #eeeeeb;
+    --text: #191919; --muted: #6b6b6b; --faint: #9a9a9a;
+    --accent: #257de0; --accent-soft: #e6f0fc;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    /* hex groups */
+    --g-tx: #257de0; --g-len: #8a8a92; --g-in: #d6427f; --g-out: #00a383; --g-wit: #e07b00;
+    /* source badges */
+    --s-hex: #257de0; --s-formula: #6a4ce2; --s-forma: #00a383; --s-nodo: #e07b00; --s-policy: #8a8a92; --s-conv: #d6427f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0f1013; --surface: #17181c; --surface-2: #1e1f25; --border: #2a2b32; --line: #23242a;
+      --text: #ececef; --muted: #9d9da6; --faint: #6c6c75; --accent: #4c9af0; --accent-soft: #1b2a3d;
+      --g-tx: #4c9af0; --g-len: #8d8d96; --g-in: #ea6fa9; --g-out: #22c3a0; --g-wit: #f0a040;
+      --s-hex: #4c9af0; --s-formula: #9887ef; --s-forma: #22c3a0; --s-nodo: #f0a040; --s-policy: #8d8d96; --s-conv: #ea6fa9;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 22px 24px 60px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 6px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  a { color: var(--accent); }
+  .lead { color: var(--muted); margin: 0 0 16px; max-width: 900px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  h2 { font-size: 15px; margin: 0 0 4px; font-weight: 640; }
+  .d { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+  .picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input, textarea { font: inherit; font-size: 13px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; }
+  .picker input { flex: 1; min-width: 300px; font-family: var(--mono); font-size: 12.5px; }
+  textarea { width: 100%; font-family: var(--mono); font-size: 12px; min-height: 70px; margin-top: 8px; }
+  .btn { font: inherit; font-size: 13px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 7px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .status { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .txline { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .hex { font-family: var(--mono); font-size: 12.5px; line-height: 1.9; word-break: break-all; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; max-height: 420px; overflow: auto; }
+  .hex span { border-radius: 2px; padding: 1px 0; cursor: default; }
+  .hex span:hover, .hex span.hl { outline: 2px solid currentColor; outline-offset: 0; }
+  .hex .tx { color: var(--g-tx); } .hex .len { color: var(--g-len); } .hex .in { color: var(--g-in); }
+  .hex .out { color: var(--g-out); } .hex .wit { color: var(--g-wit); }
+  .hex span + span { margin-left: 3px; }
+  .fields { margin-top: 12px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; background: var(--surface); position: sticky; top: 0; z-index: 1; }
+  td.mono, .mono { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .fields tr:hover td { background: var(--surface-2); }
+  .fields tr.hl td { background: var(--accent-soft); }
+
+  .cat h3 { font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+  .cat h3:first-of-type { margin-top: 4px; }
+  .cat td:first-child { font-weight: 600; width: 19%; }
+  .cat td:nth-child(2) { width: 24%; color: var(--muted); }
+  .cat td:nth-child(3) { width: 30%; }
+  .cat td:nth-child(4) { width: 8%; white-space: nowrap; }
+  .cat td:nth-child(5) { width: 15%; }
+  .cat td:nth-child(6) .ex { white-space: nowrap; font-family: inherit; }
+  .src { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 10px; color: #fff; font-weight: 600; }
+  .src.s_hex { background: var(--s-hex); } .src.s_formula { background: var(--s-formula); } .src.s_forma { background: var(--s-forma); }
+  .src.s_nodo { background: var(--s-nodo); } .src.s_policy { background: var(--s-policy); } .src.s_conv { background: var(--s-conv); }
+  .ex { font-family: var(--mono); font-size: 12px; word-break: break-word; }
+  .ex.none { color: var(--faint); font-family: inherit; }
+  .filterbar { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; margin-bottom: 6px; align-items: center; }
+  .filterbar label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+  .tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+         border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18); display: none; max-width: 520px; }
+  .io td:first-child { width: 50px; }
+  .tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 3px; margin-bottom: 16px; width: fit-content; }
+  .tabs button { border: 0; background: none; color: var(--muted); padding: 6px 14px; border-radius: 6px; cursor: pointer; font: inherit; }
+  .tabs button.on { background: var(--accent); color: #fff; }
+  .hidden { display: none !important; }
+  .cen h3 { font-size: 13px; margin: 26px 0 8px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+  .cat2 { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+  .cat2 h4 { margin: 0; font-size: 14.5px; font-weight: 640; }
+  .cat2 .where { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+  .cat2 .what { font-size: 13px; margin: 0 0 10px; max-width: 1000px; }
+  .cat2 td:first-child { font-weight: 600; width: 22%; }
+  .cat2 td:nth-child(2) { width: 42%; color: var(--text); }
+  .cat2 td:nth-child(3) { width: 20%; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .exl a { font-family: var(--mono); font-size: 11.5px; margin-right: 6px; cursor: pointer; }
+  .lnk { color: var(--accent); cursor: pointer; text-decoration: none; font-family: var(--mono); font-size: 12px; }
+  .lnk:hover { text-decoration: underline; }
+  .summary { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; color: var(--muted); }
+  #ins td:nth-child(2), #ins td:nth-child(5) { white-space: nowrap; }
+
+  :root { --g-tx: #3861FB; --g-len: #A6B0C3; --g-in: #EA3943; --g-out: #16C784; --g-wit: #F7931A;
+           --s-hex: #3861FB; --s-formula: #7B4AE2; --s-forma: #16C784; --s-nodo: #F7931A; --s-policy: #8A94A6; --s-conv: #FF5FA2; }
+  @media (prefers-color-scheme: dark) { :root { --g-tx: #7A9BFF; --g-len: #616E85; --g-in: #F0616D; --g-out: #2FD99A; --g-wit: #FFB04D; } }
+  /* ===================== tema "CMC" ===================== */
+  :root {
+    --bg: #F8FAFD; --surface: #FFFFFF; --surface-2: #F8FAFD; --border: #EFF2F5; --line: #EFF2F5;
+    --text: #0D1421; --muted: #58667E; --faint: #A6B0C3;
+    --accent: #3861FB; --accent-soft: #EEF2FE;
+    --in: #EA3943; --out: #16C784; --warn: #F0A11B; --bad: #EA3943;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --shadow: 0 8px 24px rgba(88, 102, 126, .08), 0 1px 2px rgba(88, 102, 126, .06);
+    --hover: #F8FAFD;
+    --t0b: #EFF2F5; --t0c: #58667E; --t1b: #E6F9F1; --t1c: #0E9F6E; --t2b: #EEF2FE; --t2c: #3861FB;
+    --t3b: #F3EEFF; --t3c: #7B4AE2; --t4b: #FFF2E0; --t4c: #E07A00;
+    --pill-rbf-b: #F3EEFF; --pill-rbf-c: #7B4AE2; --pill-op-b: #FFF2E0; --pill-op-c: #E07A00; --pill-b: #EFF2F5; --pill-c: #58667E;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0D1421; --surface: #171924; --surface-2: #222531; --border: #222531; --line: #1D2030;
+      --text: #FFFFFF; --muted: #A1A7BB; --faint: #616E85;
+      --accent: #6188FF; --accent-soft: #1C2546;
+      --in: #EA3943; --out: #16C784; --warn: #F5B544; --bad: #F0616D;
+      --shadow: 0 8px 24px rgba(0, 0, 0, .35);
+      --hover: #1C1F2C;
+      --t0b: #222531; --t0c: #A1A7BB; --t1b: #0F2E26; --t1c: #2FD99A; --t2b: #1C2546; --t2c: #7A9BFF;
+      --t3b: #2A1F4A; --t3c: #B79BFF; --t4b: #3A2A12; --t4c: #FFB04D;
+      --pill-rbf-b: #2A1F4A; --pill-rbf-c: #B79BFF; --pill-op-b: #3A2A12; --pill-op-c: #FFB04D; --pill-b: #222531; --pill-c: #A1A7BB;
+    }
+  }
+  body { font-family: var(--sans); font-feature-settings: "tnum" 1, "cv11" 1, "ss01" 1; -webkit-font-smoothing: antialiased; letter-spacing: -0.005em; }
+  input, select, .btn, button { font-family: var(--sans); }
+  h1 { font-weight: 800; font-size: 24px; letter-spacing: -0.025em; display: inline-flex; align-items: center; gap: 10px; }
+  .logo { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #F7931A, #FFB547); color: #fff; display: inline-grid; place-items: center;
+          font-size: 17px; font-weight: 800; box-shadow: 0 4px 12px rgba(247, 147, 26, .35); }
+  .tagline { color: var(--muted); font-size: 13.5px; font-weight: 500; }
+  .btn { border-radius: 8px; font-weight: 600; border-color: var(--border); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); box-shadow: 0 4px 12px rgba(56, 97, 251, .25); }
+  .btn.primary:hover { filter: brightness(1.06); background: var(--accent); }
+  input, select { border-radius: 8px; border-color: var(--border); background: var(--surface); }
+  input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .dot { width: 8px; height: 8px; background: var(--out); box-shadow: 0 0 0 0 rgba(22, 199, 132, .5); animation: pulse 2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(22, 199, 132, .55); } 70% { box-shadow: 0 0 0 8px rgba(22, 199, 132, 0); } 100% { box-shadow: 0 0 0 0 rgba(22, 199, 132, 0); } }
+  .tier { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .tier small { font-weight: 600; opacity: .75; font-size: 11px; }
+  .tier.t0 { background: var(--t0b); color: var(--t0c); } .tier.t1 { background: var(--t1b); color: var(--t1c); }
+  .tier.t2 { background: var(--t2b); color: var(--t2c); } .tier.t3 { background: var(--t3b); color: var(--t3c); }
+  .tier.t4 { background: var(--t4b); color: var(--t4c); }
+
+  .wrap { padding: 28px 28px 60px; }
+  h1 { font-size: 24px; }
+  .lead { font-size: 14px; }
+  .card, .cat2 { border-radius: 16px; box-shadow: var(--shadow); border-color: var(--border); }
+  .card h2, .cat2 h4 { font-weight: 700; letter-spacing: -0.015em; }
+  .tabs { border-radius: 10px; box-shadow: var(--shadow); border-color: transparent; }
+  .tabs button { font-weight: 600; border-radius: 8px; }
+  th { font-weight: 700; color: var(--text); }
+  .cat h3, .cen h3 { color: var(--text); font-weight: 800; letter-spacing: -0.01em; text-transform: none; font-size: 16px; }
+  .bar { height: 6px; background: var(--line); }
+  .bar > span { background: linear-gradient(90deg, #3861FB, #7B9BFF); }
+  .src { font-weight: 700; border-radius: 6px; }
+  .hex { font-family: var(--mono); border-radius: 12px; }
+  .picker input { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="logo">₿</span><span id="h_title"></span></h1>
+    <a href="/" id="h_back"></a>
+    <span style="flex:1"></span>
+    <div id="chrome"></div>
+  </header>
+  <div class="banner" id="banner"></div>
+  <p class="lead" id="lead"></p>
+
+  <div class="tabs" id="tabs"><button data-t="all" class="on" id="tab_all"></button><button data-t="one" id="tab_one"></button></div>
+
+  <section id="t-all" class="cen">
+    <div class="card">
+      <h2 id="all_h"></h2>
+      <p class="d" id="all_d"></p>
+      <div class="summary" id="csum"></div>
+    </div>
+    <div id="census"></div>
+  </section>
+
+  <section id="t-one" class="hidden">
+  <div class="card">
+    <h2 id="pick_h"></h2>
+    <form class="picker" id="pick">
+      <input id="txid" spellcheck="false" autocomplete="off">
+      <button class="btn primary" id="b_examine"></button>
+      <button class="btn" type="button" id="rand"></button>
+      <button class="btn" type="button" id="showhex"></button>
+    </form>
+    <div id="hexbox" style="display:none">
+      <textarea id="rawhex"></textarea>
+      <button class="btn" type="button" id="usehex" style="margin-top:6px"></button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="card" id="rarcard" style="display:none">
+    <h2 id="rar_h"></h2>
+    <p class="d" id="rar_d"></p>
+    <div class="summary" id="rarsum" style="margin-bottom:10px"></div>
+    <div class="fields" style="max-height:480px"><table id="rartab"></table></div>
+  </div>
+
+  <div class="card" id="hexcard" style="display:none">
+    <h2 id="hex_h"></h2>
+    <p class="d" id="hex_d"></p>
+    <div class="legend" id="legend"></div>
+    <div class="hex" id="hex"></div>
+    <div class="fields"><table id="fields"><thead></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card cat">
+    <h2 id="cat_h"></h2>
+    <div class="filterbar" id="srcfilter"></div>
+    <div id="catalog"></div>
+  </div>
+
+  <div class="card" id="iocard" style="display:none">
+    <h2 id="io_h"></h2>
+    <p class="d" id="io_d"></p>
+    <table class="io" id="ins"></table>
+    <table class="io" id="outs" style="margin-top:14px"></table>
+  </div>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="/i18n.js"></script>
+<script src="/common.js"></script>
+<script src="/lab-text.js"></script>
+<script>
+// ------------------------------------------------------------------ static texts
+const SRCK = ['hex', 'formula', 'forma', 'nodo', 'policy', 'conv'];
+const SRC = LT.ui.SRC;
+const srcPill = k => `<span class="src s_${k}">${SRC[k]}</span>`;
+document.title = u('title') + ' · Mempool Explorer';
+$('h_title').textContent = u('title'); $('h_back').textContent = t('back_mempool');
+$('lead').innerHTML = esc(u('lead')) + ' ' + SRCK.map(k => `${srcPill(k)} ${esc(u('src_' + k))}`).join(', ') + '.';
+for (const id of ['tab_all', 'tab_one', 'all_h', 'pick_h', 'rar_h', 'rar_d', 'hex_h', 'hex_d', 'cat_h', 'io_h', 'io_d']) $(id).textContent = u(id);
+$('all_d').innerHTML = u('all_d');
+$('b_examine').textContent = u('examine'); $('rand').textContent = u('random'); $('showhex').textContent = u('paste'); $('usehex').textContent = u('use_hex');
+$('txid').placeholder = u('pick_ph'); $('rawhex').placeholder = u('paste_ph'); $('status').textContent = u('choose'); $('csum').textContent = t('loading');
+$('legend').innerHTML = [['tx', 'lg_tx'], ['len', 'lg_len'], ['in', 'lg_in'], ['out', 'lg_out'], ['wit', 'lg_wit']]
+  .map(([g, k]) => `<span><span class="sw" style="background:var(--g-${g})"></span>${esc(u(k))}</span>`).join('');
+$('fields').querySelector('thead').innerHTML = `<tr><th>${u('th_bytes')}</th><th>${u('th_field')}</th><th>${u('th_read')}</th><th>Hex</th></tr>`;
+$('srcfilter').innerHTML = u('show') + ' ' + SRCK.map(k => `<label><input type="checkbox" value="${k}" checked> ${srcPill(k)}</label>`).join('');
+
+// ------------------------------------------------------------------ census structure (language-neutral)
+const CEN = [
+  ['start', ['version', 'segwit', 'n_input']],
+  ['inputs', ['sequence', 'rbf', 'input_form', 'scriptsig', 'witness_items']],
+  ['sigs', ['sig_kind', 'sighash', 'sig_len', 'low_s']],
+  ['keys', ['pubkey', 'script']],
+  ['taproot', ['taproot_depth', 'annex', 'inscription']],
+  ['outputs', ['n_output', 'output_type', 'output_value', 'op_return', 'op_return_bytes', 'size']],
+  ['end', ['locktime', 'locktime_height', 'locktime_active']],
+];
+const BUCKETS = ['1', '2', '3', '4-5', '6-10', '11-50', '51+'];
+const ORDERED = {
+  n_input: BUCKETS, n_output: BUCKETS, witness_items: ['0', '1', '2', '3', '4', '5+'],
+  size: ['<150', '150-249', '250-499', '500-999', '1000-9999', '10000-99999', '>=100000'],
+  output_value: ['0', '1-545', '546-999', '1k-10k', '10k-100k', '0.001-0.01', '0.01-0.1', '0.1-1', '1-10', '>=10'],
+  op_return_bytes: ['0', '1-40', '41-80', '81-200', '201-1000', '>1000'],
+};
+// every value that can theoretically appear (shown with 0 when the mempool has none)
+const INSCRIPTION_TYPES = ['text/plain', 'text/html', 'application/json', 'image/png', 'image/webp', 'image/jpeg', 'image/gif', 'image/svg+xml', 'audio/mpeg', 'video/mp4', 'model/gltf-binary'];
+const THEORY = {
+  version: ['1', '2', '3'], segwit: ['yes', 'no'], rbf: ['yes', 'no'], scriptsig: ['empty', 'present'],
+  sequence: ['final', 'fffffffe', 'fffffffd', 'other_rbf', {v: 'rel_blocks', prefix: 'rel_blocks:'}, {v: 'rel_time', prefix: 'rel_time:'}],
+  input_form: ['p2pkh', 'p2sh', 'p2sh_p2wpkh', 'p2sh_p2wsh', 'p2wpkh', 'p2wsh', 'tr_key', 'tr_script', 'empty', 'other'],
+  sig_kind: ['ECDSA', 'Schnorr'],
+  sighash: ['ALL', 'DEFAULT', 'NONE', 'SINGLE', 'ALL|ANYONECANPAY', 'NONE|ANYONECANPAY', 'SINGLE|ANYONECANPAY'],
+  sig_len: ['ECDSA:70', 'ECDSA:71', 'ECDSA:72', 'ECDSA:73', 'Schnorr:64', 'Schnorr:65'],
+  low_s: ['low', 'high'], pubkey: ['compressed', 'uncompressed'],
+  script: [{v: 'multisig', prefix: 'multisig:'}, 'checksigadd', 'cltv', 'csv', 'hashlock'],
+  taproot_depth: ['0', '1', '2', '3', {v: 'more', test: x => parseInt(x) >= 4}],
+  annex: ['present'],
+  inscription: INSCRIPTION_TYPES.map(c => ({v: c, test: x => x.split(';')[0].trim() === c})),
+  output_type: ['p2pkh', 'p2sh', 'p2wpkh', 'p2wsh', 'p2tr', 'op_return', 'anchor', 'bare_multisig', 'p2pk', {v: 'witness_future', prefix: 'witness_v'}, 'nonstandard'],
+  op_return: ['none', 'runes', 'omni', 'stacks', 'blockstack', 'thorchain', 'ordinals', 'unknown'],
+  locktime: ['none', 'height', 'time'], locktime_height: ['near_tip', 'other'], locktime_active: ['active', 'ignored'],
+};
+function theoryFor(key) {
+  const th = (THEORY[key] || ORDERED[key] || []).map(x => typeof x === 'string' ? {v: x, test: y => y === x} : x);
+  return th.map(x => ({...x, test: x.test || (y => y.startsWith(x.prefix))}));
+}
+// readable label of a value, including the "family" placeholders used for theoretical rows
+function dispVal(cat, v) {
+  const L = lb();
+  if (cat === 'sequence' && (v === 'rel_blocks' || v === 'rel_time')) return L.seq[v + '_any'];
+  if (cat === 'script' && v === 'multisig') return L.script.multisig_any;
+  if (cat === 'taproot_depth' && v === 'more') return L.depth.more;
+  if (cat === 'output_type' && v === 'witness_future') return fill(L.out.witness_future, {v: '2–16'});
+  return valLabel(cat, v);
+}
+// explanation of a value
+function explain(cat, v) {
+  const ex = (LT.cen[cat] || [])[2] || {};
+  if (ex[v]) return ex[v];
+  if (cat === 'sequence' && v.startsWith('rel_')) return ex.rel;
+  if (cat === 'script' && v.startsWith('multisig')) return ex.multisig;
+  if (cat === 'taproot_depth' && parseInt(v) >= 4) return ex.more;
+  if (cat === 'output_type' && v.startsWith('witness_')) return ex.witness_future;
+  if (cat === 'inscription') return ex[v.split(';')[0].trim()] || '';
+  return '';
+}
+function withTheory(key, rows) {
+  const out = rows.slice();
+  for (const x of theoryFor(key)) if (!rows.some(r => x.test(r.val))) out.push({val: x.v, tx: 0, count: 0, theory: true});
+  return out;
+}
+
+// ------------------------------------------------------------------ census
+let CENSUS = null;
+async function loadCensus() {
+  let d;
+  try { d = await getJSON('/api/census'); } catch (e) { $('csum').textContent = u('server_down'); return; }
+  CENSUS = d;
+  renderCatalog();
+  $('csum').innerHTML = `<span>${u('analysed', {n: fmt(d.analysed), m: fmt(d.in_mempool)})}</span><span>${esc(u('updated', {t: new Date().toLocaleTimeString(LOC)}))}</span>`;
+  const n = d.analysed || 1;
+  $('census').innerHTML = CEN.map(([sec, cats]) => `<h3>${esc(LT.sec[sec])}</h3>` + cats.map(key => {
+    const [where, what] = LT.cen[key] || ['', ''];
+    const rows = withTheory(key, d.categories[key] || []);
+    if (ORDERED[key]) rows.sort((x, y) => ORDERED[key].indexOf(x.val) - ORDERED[key].indexOf(y.val));
+    else rows.sort((x, y) => y.tx - x.tx);
+    const per = key.startsWith('locktime_') ? rows.reduce((a, r) => a + r.tx, 0) || 1 : n;
+    const body = rows.length ? rows.map(r => `<tr${r.tx ? '' : ' style="opacity:.6"'}><td>${esc(dispVal(key, r.val))}</td><td>${esc(explain(key, r.val))}</td>
+        <td class="num">${fmt(r.tx)} tx · ${fmt(r.tx / per * 100, 1)}%<div class="bar"><span style="width:${r.tx / per * 100}%"></span></div></td>
+        <td class="num">${fmt(r.count)}</td>
+        <td>${r.tx ? `<button class="btn" style="padding:3px 9px;font-size:12px" data-cat="${esc(key)}" data-val="${esc(r.val)}">${u('see', {n: fmt(r.tx)})}</button>` : `<span class="ex none">${u('none_tx')}</span>`}</td></tr>
+        <tr class="listrow hidden" data-for="${esc(key)}|${esc(r.val)}"><td colspan="5"></td></tr>`).join('')
+      : `<tr><td colspan="5" class="ex none">${u('none_now')}</td></tr>`;
+    return `<div class="cat2"><h4>${esc(catTitle(key))}</h4><div class="where">${esc(u('where', {w: where}))}</div><p class="what">${esc(what)}</p>
+      <table><thead><tr><th>${u('th_value')}</th><th>${u('th_means')}</th><th>${u('th_tx')}</th><th>${u('th_items')}</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }).join('')).join('');
+  for (const key of Object.keys(OPEN)) { const row = findRow(key); if (row) { row.classList.remove('hidden'); loadList(key, row.firstElementChild); } }
+}
+const OPEN = {};   // "cat|val" -> {offset, sort, dir}
+const findRow = key => [...document.querySelectorAll('#census tr.listrow')].find(r => r.dataset.for === key);
+function openList(cat, val, scroll) {
+  const key = cat + '|' + val, row = findRow(key);
+  if (!row) return;
+  if (!OPEN[key]) OPEN[key] = {offset: 0, sort: 'feerate', dir: 'desc'};
+  row.classList.remove('hidden');
+  loadList(key, row.firstElementChild);
+  if (scroll) row.previousElementSibling.scrollIntoView({block: 'center', behavior: 'smooth'});
+}
+const LCOLS = [['txid', 'l_txid'], ['feerate', 'l_rate'], ['vsize', 'l_vb'], ['amount_btc', 'l_amount'], ['inputs', 'l_io'], ['n', 'l_n'], ['rarity', 'l_rar'], ['time', 'l_wait']];
+async function loadList(key, cell) {
+  const st = OPEN[key], [cat, val] = key.split(/\|(.*)/s);
+  const q = new URLSearchParams({cat, val, offset: st.offset, limit: 50, sort: st.sort, dir: st.dir});
+  const d = await getJSON('/api/census/txs?' + q);
+  cell.innerHTML = `<div style="padding:6px 0 10px"><div class="fields" style="max-height:420px;margin-top:0"><table><thead><tr>${LCOLS.map(([k, l]) => `<th data-sort="${k}" style="cursor:${k === 'n' ? 'default' : 'pointer'}">${u(l)}${st.sort === k ? (st.dir === 'desc' ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>` +
+    d.rows.map(r => `<tr><td><a class="lnk" data-tx="${r[0]}">${r[0].slice(0, 12)}…${r[0].slice(-6)}</a></td><td class="num">${rate(r[1])}</td><td class="num">${fmt(r[3])}</td>
+      <td class="num">${fmt(r[6], 8)}</td><td class="num">${r[7]} → ${r[8]}</td><td class="num">${fmt(r[14])}</td><td class="num">${r[13] == null ? '…' : fmt(Math.floor(r[13]), 0) + '%'}</td><td class="num">${ago(r[9])}</td></tr>`).join('') +
+    `</tbody></table></div><div class="summary" style="margin-top:8px;align-items:center">
+      <button class="btn" data-page="-1" ${st.offset ? '' : 'disabled'}>←</button><button class="btn" data-page="1" ${st.offset + 50 < d.total ? '' : 'disabled'}>→</button>
+      <span>${d.total ? u('page', {a: fmt(st.offset + 1), b: fmt(Math.min(st.offset + 50, d.total)), n: fmt(d.total)}) : u('no_tx_now')}</span>
+      <button class="btn" data-close>${u('close_list')}</button></div></div>`;
+  cell.dataset.key = key;
+}
+$('census').addEventListener('click', e => {
+  const b = e.target.closest('button[data-cat]');
+  if (b) { const key = b.dataset.cat + '|' + b.dataset.val, row = findRow(key);
+           if (row && !row.classList.contains('hidden')) { row.classList.add('hidden'); delete OPEN[key]; } else openList(b.dataset.cat, b.dataset.val); return; }
+  const cell = e.target.closest('td[data-key]'); if (!cell) return;
+  const key = cell.dataset.key, st = OPEN[key];
+  const tx = e.target.closest('[data-tx]');
+  if (tx) { showTab('one'); $('txid').value = tx.dataset.tx; examine('id=' + tx.dataset.tx); scrollTo(0, 0); return; }
+  const th = e.target.closest('th[data-sort]');
+  if (th && th.dataset.sort !== 'n') { if (st.sort === th.dataset.sort) st.dir = st.dir === 'desc' ? 'asc' : 'desc'; else { st.sort = th.dataset.sort; st.dir = th.dataset.sort === 'txid' ? 'asc' : 'desc'; } st.offset = 0; return loadList(key, cell); }
+  const pg = e.target.closest('[data-page]'); if (pg) { st.offset = Math.max(0, st.offset + 50 * +pg.dataset.page); return loadList(key, cell); }
+  if (e.target.closest('[data-close]')) { cell.parentElement.classList.add('hidden'); delete OPEN[key]; }
+});
+function showTab(x) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === x));
+  $('t-all').classList.toggle('hidden', x !== 'all'); $('t-one').classList.toggle('hidden', x !== 'one');
+}
+$('tabs').addEventListener('click', e => { if (e.target.dataset.t) showTab(e.target.dataset.t); });
+
+// ------------------------------------------------------------------ rarity of one tx
+let A = null, N = null;
+async function loadRarity(txid) {
+  if (!txid) { $('rarcard').style.display = 'none'; return; }
+  const R = await getJSON('/api/rarity?id=' + txid);
+  if (!R.found) { $('rarcard').style.display = 'none'; return; }
+  $('rarcard').style.display = '';
+  const c = tierOf(R.percentile);
+  $('rarsum').innerHTML = `<span class="tier t${c}" style="font-size:13px">${c === 4 ? '★ ' : ''}${t('tier' + c)}</span><span>${u('rar_sum', {p: fmt(Math.floor(R.percentile * 10) / 10, 1), n: fmt(R.of)})}</span><span>${u('rank', {r: fmt(R.rank), n: fmt(R.of)})}</span><span>${u('score', {s: fmt(R.score, 1)})}</span>`;
+  $('rartab').innerHTML = `<thead><tr><th>${u('th_trait')}</th><th>${u('th_value')}</th><th>${u('th_has')}</th><th>${u('th_bits')}</th><th>${u('th_times')}</th></tr></thead><tbody>` +
+    R.traits.map(x => `<tr><td>${esc(catTitle(x.cat))}</td><td><a class="lnk" style="font-family:inherit" data-cat="${esc(x.cat)}" data-val="${esc(x.val)}">${esc(valLabel(x.cat, x.val))}</a></td>
+      <td class="num">${fmt(x.tx)} · ${fmt(x.share, x.share < 1 ? 2 : 1)}%<div class="bar"><span style="width:${Math.max(0.5, x.share)}%"></span></div></td>
+      <td class="num">${fmt(x.bits, 2)}</td><td class="num">${fmt(x.count)}</td></tr>`).join('') + '</tbody>';
+}
+$('rartab').addEventListener('click', e => {
+  const a = e.target.closest('[data-cat]'); if (!a) return;
+  showTab('all'); openList(a.dataset.cat, a.dataset.val, true);
+});
+
+// ------------------------------------------------------------------ catalog: everything that can be in a tx
+const F = (A, k) => A.features[k] || [];
+const count = arr => { const m = {}; for (const x of arr) m[x] = (m[x] || 0) + 1; return Object.entries(m).map(([k, v]) => `${v} × ${k}`).join(', '); };
+const yn = b => b ? t('yes') : t('no');
+const btcs = s => s == null ? '–' : btc(s) + ' BTC';
+const ins = l => l.map(x => '#' + x[0]).join(', ');
+const ecdsa = A => A.signatures.filter(s => s.kind === 'ECDSA');
+const CATALOG = [
+  ['structure', [
+    ['version', 'hex', A => A.version],
+    ['marker', 'hex', A => A.segwit ? u('present_00') : u('absent_legacy')],
+    ['n_in', 'hex', A => A.n_in],
+    ['inputs', 'hex', A => u('n_inputs', {n: A.n_in})],
+    ['n_out', 'hex', A => A.n_out],
+    ['outputs', 'hex', A => u('n_outputs', {n: A.n_out})],
+    ['witness', 'hex', A => A.segwit ? u('wit_bytes', {b: fmt(A.witness_size), l: A.inputs.map(i => i.witness_items).join(', ')}) : u('none')],
+    ['locktime', 'hex', A => `${A.locktime} → ${lb().lockn[A.locktime_kind]}`],
+    ['coinbase', 'hex', A => yn(A.coinbase)],
+  ]],
+  ['ids', [
+    ['txid', 'formula', A => A.txid], ['wtxid', 'formula', A => A.wtxid],
+    ['size', 'formula', A => fmt(A.size) + ' ' + t('bytes')], ['base', 'formula', A => fmt(A.base_size) + ' ' + t('bytes')],
+    ['witsize', 'formula', A => fmt(A.witness_size) + ' ' + t('bytes')], ['weight', 'formula', A => fmt(A.weight) + ' WU'],
+    ['vsize', 'formula', A => fmt(A.vsize) + ' vB'], ['sigops', 'formula', A => u('sigops_of', {a: fmt(A.sigops), b: fmt(A.sigops_outputs)})],
+  ]],
+  ['inputs', [
+    ['outpoint', 'hex', A => A.inputs[0] ? `#0: ${A.inputs[0].txid.slice(0, 16)}…:${A.inputs[0].vout}` : null],
+    ['scriptsig', 'hex', A => count(A.inputs.map(i => i.script_sig_bytes ? u('ss_bytes', {n: i.script_sig_bytes}) : u('ss_empty')))],
+    ['sequence', 'hex', A => count(A.inputs.map(i => i.sequence + (i.notes.length ? ' (' + notesLabel(i.notes) + ')' : '')))],
+    ['rbf', 'hex', A => yn(A.rbf)],
+    ['reltl', 'hex', A => A.inputs.filter(i => i.notes.some(x => x.startsWith('rel_'))).map(i => `#${i.n}: ${notesLabel(i.notes.filter(x => x.startsWith('rel_')))}`).join('; ') || u('none')],
+    ['form', 'forma', A => count(A.inputs.map(i => formLabel(i.form)))],
+    ['prevtype', 'nodo', (A, N) => N ? count(N.vin.map(i => i.prev_type ? outLabel(i.prev_type) : u('unavailable'))) : null],
+    ['prevval', 'nodo', (A, N) => N && N.vin_total != null ? u('in_total', {v: btcs(N.vin_total)}) : null],
+    ['prevaddr', 'nodo', (A, N) => N ? N.vin.map(i => i.address).filter(Boolean).slice(0, 3).join(', ') + (N.vin.length > 3 ? '…' : '') : null],
+    ['prevconf', 'nodo', (A, N) => N ? N.vin.map(i => i.unconfirmed_parent ? '0' : i.prev_conf ?? '?').join(', ') : null],
+  ]],
+  ['sigs', [
+    ['sigkind', 'forma', A => A.signatures.length ? count(A.signatures.map(s => s.kind)) : u('no_sig')],
+    ['sh_all', 'hex', A => A.signatures.filter(s => s.sighash === 1).length],
+    ['sh_none', 'hex', A => A.signatures.filter(s => s.sighash === 2).length],
+    ['sh_single', 'hex', A => A.signatures.filter(s => s.sighash === 3).length],
+    ['sh_acp', 'hex', A => A.signatures.filter(s => s.sighash & 0x80).length],
+    ['sh_default', 'hex', A => A.signatures.filter(s => s.kind === 'Schnorr' && s.sighash === 0).length],
+    ['sh_this', 'hex', A => A.signatures.length ? count(A.signatures.map(s => sighashLabel(s.sighash_name))) : '–'],
+    ['lows', 'formula', A => { const e = ecdsa(A); return e.length ? u('lows', {a: e.filter(s => s.low_s).length, b: e.length}) : '–'; }],
+    ['rs', 'hex', A => { const e = ecdsa(A); return e.length ? count(e.map(s => u('rs', {r: s.r_bytes, s: s.s_bytes}))) : '–'; }],
+  ]],
+  ['keys', [
+    ['pk_c', 'forma', A => A.pubkeys.compressed || 0],
+    ['pk_u', 'forma', A => A.pubkeys.uncompressed || 0],
+    ['pk_x', 'forma', A => u('tr_outputs', {n: A.outputs.filter(o => o.type === 'p2tr').length})],
+  ]],
+  ['scripts', [
+    ['multisig', 'forma', A => F(A, 'multisig').map(([i, v]) => `#${i}: ${valLabel('script', 'multisig:' + v).replace(/^multisig /, '')}`).join(', ') || t('no')],
+    ['tr_multisig', 'forma', A => yn(F(A, 'checksigadd').length)],
+    ['cltv', 'forma', A => F(A, 'cltv').length ? u('inputs_k', {l: ins(F(A, 'cltv'))}) : t('no')],
+    ['csv', 'forma', A => F(A, 'csv').length ? u('inputs_k', {l: ins(F(A, 'csv'))}) : t('no')],
+    ['hashlock', 'forma', A => yn(F(A, 'hashlock').length)],
+    ['opcodes', 'hex', A => u('scripts_in', {n: A.inputs.filter(i => i.script).length})],
+  ]],
+  ['taproot', [
+    ['paths', 'forma', A => count(A.inputs.filter(i => i.form === 'tr_key' || i.form === 'tr_script').map(i => formLabel(i.form))) || u('no_tr')],
+    ['control', 'hex', A => F(A, 'taproot_depth').map(([k, d]) => u('depth_k', {k, d})).join(', ') || '–'],
+    ['annex', 'hex', A => F(A, 'annex').length ? lb().present : t('no')],
+    ['inscription', 'conv', A => F(A, 'inscription').map(([i, v]) => `#${i}: ${v.content_type || '?'}, ${fmt(v.body_bytes)} ${t('bytes')}`).join('; ') || t('no')],
+  ]],
+  ['outputs', [
+    ['amount', 'hex', A => u('in_total', {v: btcs(A.total_out)})],
+    ['spk', 'hex', A => u('n_scripts', {n: A.n_out})],
+    ['outtype', 'formula', A => count(A.outputs.map(o => outLabel(o.type)))],
+    ['address', 'formula', A => A.outputs.map(o => o.address).filter(Boolean).slice(0, 3).join(', ') + (A.outputs.length > 3 ? '…' : '')],
+    ['zero', 'hex', A => A.outputs.filter(o => o.value === 0).length],
+    ['opdata', 'hex', A => A.outputs.filter(o => o.op_return).map(o => `#${o.n}: ${o.op_return.bytes} ${t('bytes')}${o.op_return.text ? ' “' + o.op_return.text.slice(0, 40) + '”' : ''}`).join('; ') || u('none')],
+    ['proto', 'conv', A => A.outputs.filter(o => o.op_return?.protocol).map(o => lb().proto[o.op_return.protocol]).join(', ') || '–'],
+    ['spentby', 'nodo', (A, N) => N ? u('n_out_spent', {n: N.vout.filter(o => o.spent_by).length}) : null],
+  ]],
+  ['node', [
+    ['fee', 'nodo', (A, N) => N ? fmt(N.fee) + ' sat' : null],
+    ['feerate', 'nodo', (A, N) => N ? fmt(N.fee_rate, 2) + ' sat/vB' : null],
+    ['modfee', 'nodo', (A, N) => N ? fmt(N.modified_fee) + ' sat' : null],
+    ['arrival', 'nodo', (A, N) => N && N.time ? new Date(N.time * 1000).toLocaleString(LOC) : null],
+    ['height', 'nodo', (A, N) => N ? fmt(N.height) : null],
+    ['family', 'nodo', (A, N) => N ? u('parents_children', {p: N.parents.length, c: N.children.length}) : null],
+    ['ancdesc', 'nodo', (A, N) => N ? u('anc_desc', {a: N.ancestors.count, d: N.descendants.count}) : null],
+    ['bip125', 'nodo', (A, N) => N ? (N.bip125 == null ? '–' : yn(N.bip125)) : null],
+    ['unbroadcast', 'nodo', (A, N) => N ? yn(N.unbroadcast) : null],
+  ]],
+  ['policy', [
+    ['standard', 'policy', () => u('see_conf')], ['dust', 'policy', () => u('see_conf')], ['minfee', 'policy', () => u('see_conf')],
+    ['datacarrier', 'policy', () => u('see_conf')], ['truc', 'policy', A => A.version === 3 ? u('is_v3') : u('not_v3')],
+    ['cluster', 'policy', () => u('see_conf')],
+  ]],
+  ['heur', [
+    ['change', 'conv', () => u('not_computed')],
+    ['round', 'conv', A => u('round_out', {n: A.outputs.filter(o => o.value > 0 && o.value % 100000 === 0).length})],
+    ['batch', 'conv', A => A.n_in >= 5 && A.n_out <= 2 ? u('looks_consol') : A.n_out >= 5 ? u('looks_batch') : '–'],
+    ['afs', 'conv', (A, N) => N && A.locktime && A.locktime < 5e8 && Math.abs(A.locktime - N.height) <= 100 ? u('likely') : '–'],
+    ['fingerprint', 'conv', () => u('not_computed')],
+  ]],
+];
+// per-value rows generated from the census explanations: every input type, sighash, output type and protocol
+function valueRows(cat, whereKey, src, inTx) {
+  return theoryFor(cat).map(x => ({name: dispVal(cat, x.v), where: LT.csec[whereKey], values: explain(cat, x.v), src,
+                                   fn: A => inTx(A, x) || u('none'), m: {cat, test: x.test}}));
+}
+const VALUE_SECTIONS = () => [
+  ['v_forms', valueRows('input_form', 'w_forms', 'forma', (A, x) => A.inputs.filter(i => x.test(i.form)).length)],
+  ['v_sighash', valueRows('sighash', 'w_sighash', 'hex', (A, x) => A.signatures.filter(sg => x.test(sg.sighash_name)).length)],
+  ['v_outs', valueRows('output_type', 'w_outs', 'formula', (A, x) => A.outputs.filter(o => x.test(o.type)).length)],
+  ['v_proto', valueRows('op_return', 'w_proto', 'conv', (A, x) => x.v === 'none' ? (A.outputs.some(o => o.op_return) ? 0 : 1)
+                                                                  : A.outputs.filter(o => o.op_return && x.test(o.op_return.protocol || 'unknown')).length)],
+];
+function mempoolShare(m) {
+  if (!m || !CENSUS) return '';
+  const rows = CENSUS.categories[m.cat] || [], n = CENSUS.analysed || 1;
+  const tx = rows.filter(r => m.test(r.val)).reduce((a, r) => a + r.tx, 0);
+  return tx ? `<span class="ex">${fmt(tx)} tx · ${fmt(tx / n * 100, tx / n < 0.01 ? 2 : 1)}%</span>` : `<span class="ex none">${u('zero_none')}</span>`;
+}
+function renderCatalog() {
+  const on = new Set([...document.querySelectorAll('#srcfilter input:checked')].map(x => x.value));
+  const sections = CATALOG.map(([sec, rows]) => [sec, rows.map(([id, src, fn]) => {
+    const [name, where, values] = LT.cat[id] || LAB.en.cat[id];
+    return {name, where, values, src, fn};
+  })]).concat(VALUE_SECTIONS());
+  $('catalog').innerHTML = sections.map(([sec, rows]) => {
+    const vis = rows.filter(r => on.has(r.src));
+    if (!vis.length) return '';
+    const hasM = vis.some(r => r.m);
+    return `<h3>${esc(LT.csec[sec])}</h3><table><thead><tr><th>${u('th_what')}</th><th>${u('th_where')}</th><th>${u('th_values')}</th><th>${u('th_src')}</th><th>${u('th_this')}</th>${hasM ? `<th>${u('th_mempool')}</th>` : ''}</tr></thead><tbody>` +
+      vis.map(r => {
+        let v = null;
+        if (A) { try { v = r.fn(A, N); } catch (e) { v = null; } }
+        const cell = v == null || v === '' ? `<span class="ex none">${A ? (r.src === 'nodo' && !N ? u('need_node') : '–') : u('pick_tx')}</span>` : `<span class="ex">${esc(v)}</span>`;
+        return `<tr><td>${esc(r.name)}</td><td>${esc(r.where)}</td><td>${esc(r.values)}</td><td>${srcPill(r.src)}</td><td>${cell}</td>${hasM ? `<td>${mempoolShare(r.m)}</td>` : ''}</tr>`;
+      }).join('') + '</tbody></table>';
+  }).join('');
+}
+$('srcfilter').addEventListener('change', renderCatalog);
+
+// ------------------------------------------------------------------ coloured hex
+let SEGS = [];
+function renderHex(hex) {
+  SEGS = A.segments.slice().sort((x, y) => x[0] - y[0]).map(([a, z, code, grp, args]) => { const [label, note] = segLabel(code, args); return [a, z, label, grp, note]; });
+  const MAX = 30000;   // bytes shown with colours (very large inscriptions are cut)
+  let html = '', rows = '';
+  SEGS.forEach(([a, z, label, grp, note], k) => {
+    if (a < MAX) html += `<span class="${grp}" data-k="${k}">${hex.slice(a * 2, Math.min(z, MAX) * 2)}${z > MAX ? '…' : ''}</span>`;
+    const h = hex.slice(a * 2, z * 2);
+    rows += `<tr data-k="${k}"><td class="mono">${a}–${z - 1}</td><td>${esc(label)}</td><td>${esc(note)}</td><td class="mono">${esc(h.length > 140 ? h.slice(0, 140) + '…' : h)}</td></tr>`;
+  });
+  if (A.bytes > MAX) html += `<div class="d" style="margin-top:6px">${u('shown_first', {a: fmt(MAX), b: fmt(A.bytes)})}</div>`;
+  $('hex').innerHTML = html;
+  $('fields').querySelector('tbody').innerHTML = rows;
+}
+const tip = $('tip');
+$('hex').addEventListener('mousemove', e => {
+  const sp = e.target.closest('span[data-k]'); if (!sp) { tip.style.display = 'none'; return; }
+  const [a, z, label, , note] = SEGS[+sp.dataset.k];
+  tip.innerHTML = `<b>${esc(label)}</b><br>${esc(note)}<br><span style="opacity:.7">${u('byte_range', {a, b: z - 1, n: z - a})}</span>`;
+  tip.style.display = 'block';
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + 'px';
+});
+$('hex').addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+$('hex').addEventListener('click', e => {
+  const sp = e.target.closest('span[data-k]'); if (!sp) return;
+  document.querySelectorAll('.hl').forEach(x => x.classList.remove('hl'));
+  sp.classList.add('hl');
+  const row = $('fields').querySelector(`tr[data-k="${sp.dataset.k}"]`);
+  if (row) { row.classList.add('hl'); row.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+});
+
+function renderIO() {
+  $('ins').innerHTML = `<thead><tr><th>#</th><th>${u('th_spends')}</th><th>${u('th_form')}</th><th>${u('th_contains')}</th><th>${u('th_seq')}</th><th>${u('th_sigops')}</th>` + (N ? `<th>${u('th_val_node')}</th>` : '') + '</tr></thead><tbody>' +
+    A.inputs.map(i => `<tr><td>${i.n}</td><td class="mono">${i.txid.slice(0, 16)}…:${i.vout}</td><td>${esc(formLabel(i.form))}</td>
+      <td>${esc(i.items.map(itemLabel).join(' · ') || '–')}${i.script ? `<div class="mono" style="margin-top:4px;color:var(--muted)">${esc(i.script.slice(0, 400))}${i.script.length > 400 ? '…' : ''}</div>` : ''}</td>
+      <td class="mono">${i.sequence}<div style="font-family:inherit;color:var(--muted)">${esc(notesLabel(i.notes))}</div></td><td>${i.sigops}</td>
+      ${N ? `<td>${N.vin[i.n]?.value != null ? btcs(N.vin[i.n].value) : '–'}</td>` : ''}</tr>`).join('') + '</tbody>';
+  $('outs').innerHTML = `<thead><tr><th>#</th><th>${u('th_amount')}</th><th>${u('th_type')}</th><th>${u('th_addr')}</th><th>${u('th_script')}</th></tr></thead><tbody>` +
+    A.outputs.map(o => `<tr><td>${o.n}</td><td>${btcs(o.value)}</td><td>${esc(outLabel(o.type))}${o.multisig ? ' ' + esc(o.multisig) : ''}</td>
+      <td class="mono">${o.address ? esc(o.address) : o.op_return ? `${o.op_return.bytes} ${t('bytes')}${o.op_return.text ? ' “' + esc(o.op_return.text) + '”' : ''}${o.op_return.protocol ? ' · ' + esc(lb().proto[o.op_return.protocol]) : ''}` : '–'}</td>
+      <td class="mono" style="color:var(--muted)">${esc(o.script_asm.slice(0, 200))}</td></tr>`).join('') + '</tbody>';
+}
+
+async function examine(params, hexForView) {
+  $('status').textContent = u('reading');
+  let d;
+  try {
+    d = hexForView ? await (await fetch('/api/anatomy', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({hex: hexForView})})).json()
+                   : await getJSON('/api/anatomy?' + params);
+  } catch (e) { $('status').textContent = t('err', {e: e.message}); return; }
+  if (d.error) { $('status').textContent = t('err', {e: d.error}); return; }
+  if (!d.found) { $('status').textContent = d.invalid ? u('bad_hex') : u('not_in_mempool'); return; }
+  A = d.anatomy; N = d.node;
+  $('status').innerHTML = `<span class="txline">${A.txid}</span> · ${fmt(A.size)} ${t('bytes')} · ${A.n_in} input → ${A.n_out} output` +
+    (N ? ` · <a href="/#${d.requested || A.txid}">${u('open_mempool')}</a>` : ' · ' + esc(u('pasted')));
+  $('hexcard').style.display = ''; $('iocard').style.display = '';
+  renderHex(hexForView || d.hex); renderCatalog(); renderIO();
+  loadRarity(d.requested);
+  if (d.requested && d.requested !== A.txid) $('status').innerHTML += ' · ' + u('mismatch', {x: d.requested.slice(0, 12)});
+  if (N) history.replaceState(null, '', '#' + (d.requested || A.txid));
+}
+$('pick').addEventListener('submit', e => {
+  e.preventDefault();
+  const x = $('txid').value.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(x)) { $('status').textContent = u('txid_len'); return; }
+  examine('id=' + x);
+});
+$('rand').onclick = async () => { const r = await getJSON('/api/random'); if (r.txid) { $('txid').value = r.txid; examine('id=' + r.txid); } };
+$('showhex').onclick = () => { $('hexbox').style.display = $('hexbox').style.display ? '' : 'none'; };
+$('usehex').onclick = () => {
+  const h = $('rawhex').value.replace(/\s+/g, '').toLowerCase();
+  if (!/^[0-9a-f]+$/.test(h) || h.length % 2) { $('status').textContent = u('bad_hex'); return; }
+  examine('', h);
+};
+
+mountChrome(loadCensus);
+renderCatalog();
+loadCensus(); setInterval(() => { if (!$('t-all').classList.contains('hidden')) loadCensus(); }, 15000);
+if (/^#[0-9a-f]{64}$/.test(location.hash)) { showTab('one'); $('txid').value = location.hash.slice(1); examine('id=' + location.hash.slice(1)); }
+</script>
+</body>
+</html>
