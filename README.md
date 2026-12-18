@@ -1,4 +1,4 @@
-# Mempool Explorer
+# ₿ Mempool Explorer
 
 A local, read-only explorer for the mempool of **your own Bitcoin node**.
 It lists every unconfirmed transaction live and shows everything inside each one.
@@ -39,15 +39,34 @@ A **Lab** page reads the raw hex field by field, counts every feature across the
 ## Quick start
 
 ```bash
-git clone https://github.com/giacoro/mempool-explorer.git
-cd mempool-tech
+git clone https://github.com/<you>/mempool-explorer.git
+cd mempool-explorer
 python3 mempool_explorer.py --demo     # try it with a fake mempool, no node needed
 python3 mempool_explorer.py            # use your node
 ```
 
 Then open <http://127.0.0.1:8080>.
 
-On Windows use `py mempool_explorer.py` (or `python`).
+On Windows use `py mempool_explorer.py` (or `python`). The browser opens by itself.
+
+## Start it without a terminal
+
+You need [Python 3](https://www.python.org/downloads/) (already there on Linux and macOS). Download the project: green **Code** button → **Download ZIP**, then unzip it.
+
+**First start: double-click**
+- **Windows:** `Start Mempool Explorer.bat`
+- **macOS:** `Start Mempool Explorer.command`. If macOS refuses to open it, right-click → *Open*.
+- **Linux:** `start-linux.sh`. Your file manager may ask whether to run it, or you may need to allow it to run as a program in its properties.
+
+The page opens in your browser. Go to **Settings** (gear, top right) → *Start without a terminal* and tick:
+- **Icon in the apps menu**: from now on, clicking it starts the explorer in the background and opens the page. If it is already running, the click just opens the page.
+- **Start automatically at login**: it runs quietly in the background, and you just open the icon or `http://127.0.0.1:8080` when you want.
+
+Your node settings are saved in your user folder (`~/.config/mempool-explorer/` on Linux, `~/Library/Application Support/Mempool Explorer/` on macOS, `%APPDATA%\Mempool Explorer\` on Windows). They stay there when you update the program.
+
+The same from a terminal: `python3 mempool_explorer.py --install --autostart` (remove with `--uninstall`).
+
+If you move the project folder, tick the boxes again so the icon points to the new place.
 
 ## Connecting your node
 
@@ -59,10 +78,10 @@ server=1
 
 The explorer needs two things: **where the RPC is** and **how to log in**. You can set them in any of these places. The first one that has a value wins:
 
-1. **The web page** → *Settings* (gear, top right). You can test the connection, and saving writes `explorer.conf`.
+1. **The web page** → *Settings* (gear, top right). You can test the connection, and saving writes `explorer.conf` (the easiest way).
 2. **Command line options** (see below).
 3. **Environment variables**: `MEMPOOL_EXPLORER_RPC_URL`, `_RPC_USER`, `_RPC_PASSWORD`, `_COOKIE`, `_DATADIR`, `_NETWORK`.
-4. **`explorer.conf`** next to the script (copy `explorer.conf.example`).
+4. **`explorer.conf`**, either next to the script (copy `explorer.conf.example`) or in your user settings folder (see above).
 5. **Automatic detection.** If you set nothing, it looks for the `.cookie` in the standard data directory and its network subfolders:
 
 | OS | Default data directory |
@@ -109,7 +128,11 @@ For a node on another machine, that node needs `rpcbind=` and `rpcallowip=` for 
 --cookie PATH         path of the node's .cookie file
 --datadir PATH        node data directory, used to find the .cookie
 --network NET         main, test, testnet4, signet or regtest (default: detected)
---config PATH         settings file (default: explorer.conf next to the script)
+--config PATH         settings file (default: explorer.conf next to the script if present,
+                      otherwise in your user settings folder)
+--no-browser          don't open the browser at start
+--install [--autostart]  add an icon to the apps menu (and start at login), then exit
+--uninstall           remove the icon and the start-at-login entry
 --host ADDR           address to listen on (default 127.0.0.1 = only this computer)
 --port N              web page port (default 8080)
 --demo                fake mempool, no node needed
@@ -133,21 +156,6 @@ At start the explorer analyses up to 10,000 new transactions every 2 seconds, so
 **"RPC 401"**: wrong user or password, or the cookie belongs to a different node or network than the RPC address. The cookie is re-read on every call, so restarting the node is fine.
 **"Connection refused"**: wrong port or network (`--network`), or the node is still starting.
 **Fees look like 0**: some transactions really pay 0 (accepted by nodes with a low `-minrelaytxfee` or through `prioritisetransaction`).
-
-
-## Support / Donazioni
-
-If you find this useful, you can send a tip. Se ti è utile, puoi lasciare una donazione:
-
-| ⚡ Lightning (BOLT12) | ₿ Bitcoin on-chain |
-|:---:|:---:|
-| <img src="ln_add.jpg" width="280"> | <img src="l1_add.jpg" width="280"> |
-
-**⚡ Lightning:**
-`lno1pgqppmsrse80qf0aara4slvcjxrvu6j2rp5ftmjy4yntlsmsutpkvkt6878syu5xkpfjeu6jerpgex2eedf5ymrjlshnvtpf23c37l2y3mahdn00qgp4kx0g0p8m925hvv45h253dvydzfvpf86vvc3lgh704djm75ka8wsqxdwyetyyljkjgg28vuc93ne007fqwn3yd22f36rymfgrvux5envzshwq84jwv2yq0y42jcyad9jr05srh60qxntfaa4yjeqtp0dhnnjxu77z3kq4xgzrth6unh0a7s3yx8hfy48xqqepzgt2jad7xrd08hknn4ms2tdzs7d0q9whjkwgk3c6scwck57hvmdydg463kzawqc6lag55dve7hkj53jq`
-
-**On-chain:**
-`bc1pyfz6hv0krdauc82jcagsupwmm4psr9jtx05mvkzfykq26xa8agvqlayhdv`
 
 ## License
 
@@ -173,7 +181,21 @@ python3 mempool_explorer.py --demo     # prova con una mempool finta
 python3 mempool_explorer.py            # usa il tuo nodo
 ```
 
-Poi apri <http://127.0.0.1:8080>.
+Il browser si apre da solo su <http://127.0.0.1:8080>.
+
+### Avvio senza terminale
+
+Serve [Python 3](https://www.python.org/downloads/), che su Linux e macOS c'è già. Scarica il progetto (**Code → Download ZIP**) ed estrailo.
+
+1. **Primo avvio con doppio clic:**
+   - **Windows:** `Start Mempool Explorer.bat`
+   - **macOS:** `Start Mempool Explorer.command` (se macOS lo blocca: tasto destro → *Apri*)
+   - **Linux:** `start-linux.sh`
+2. Nella pagina apri **Impostazioni → Avvio senza terminale** e spunta:
+   - **Icona nel menu delle app**: da allora basta cliccarla;
+   - **Avvia automaticamente all'accensione**, se lo vuoi sempre attivo in background.
+
+Le impostazioni del nodo restano salvate nella cartella utente e non si perdono quando aggiorni il programma.
 
 ### Collegare il nodo
 

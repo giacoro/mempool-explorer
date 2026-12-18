@@ -69,6 +69,9 @@ const STR = {
     set_fail: 'Not working: {e}', set_file: 'Settings file: {f}', set_demo: 'Demo mode: settings are disabled.',
     set_help: 'Your bitcoin.conf needs server=1. With rpcuser/rpcpassword set there, the .cookie is not created: use the second option.',
     set_node: 'Node', set_status_ok: 'connected · {chain} · {node}', set_status_ko: 'not connected',
+    st_title: 'Start without a terminal', st_menu: 'Icon in the apps menu', st_menu_h: 'Clicking it starts the explorer (in the background) and opens this page.',
+    st_auto: 'Start automatically at login', st_auto_h: 'Runs quietly in the background: just open the icon or {url} in your browser.',
+    st_apply: 'Apply', st_done: 'Done.', st_where: 'Icon: {p}',
   },
   it: {
     yes: 'sì', no: 'no', none: 'nessuno', none_f: 'nessuna', all: 'tutte', copy: 'copia', copied: 'Copiato ✓', close: 'Chiudi',
@@ -124,6 +127,9 @@ const STR = {
     set_fail: 'Non funziona: {e}', set_file: 'File di impostazioni: {f}', set_demo: 'Modalità demo: impostazioni disattivate.',
     set_help: 'Nel bitcoin.conf serve server=1. Se lì hai rpcuser/rpcpassword, il .cookie non viene creato: usa la seconda opzione.',
     set_node: 'Nodo', set_status_ok: 'collegato · {chain} · {node}', set_status_ko: 'non collegato',
+    st_title: 'Avvio senza terminale', st_menu: 'Icona nel menu delle app', st_menu_h: 'Cliccandola avvia l\'explorer (in background) e apre questa pagina.',
+    st_auto: 'Avvia automaticamente all\'accensione', st_auto_h: 'Gira in silenzio in background: ti basta aprire l\'icona o {url} nel browser.',
+    st_apply: 'Applica', st_done: 'Fatto.', st_where: 'Icona: {p}',
   },
 };
 

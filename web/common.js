@@ -48,6 +48,8 @@ const CHROME_CSS = `
 .modal .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
 .modal .res { margin-top: 12px; font-size: 13px; min-height: 18px; }
 .modal .res.ok { color: var(--out); } .modal .res.ko { color: var(--bad); }
+.modal label.chk { display: block; margin: 10px 0 0; font-size: 13px; cursor: pointer; }
+.modal label.chk .h { margin-left: 24px; }
 .modal .foot2 { margin-top: 12px; color: var(--muted); font-size: 11.5px; word-break: break-all; }
 `;
 const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
@@ -82,11 +84,18 @@ function mountChrome(onConnected) {
     <div class="h" style="margin-top:10px">${t('set_help')}</div>
     <div class="res" id="s_res"></div>
     <div class="acts"><button class="btn" id="s_close">${t('close')}</button><button class="btn" id="s_test">${t('set_test')}</button><button class="btn primary" id="s_save">${t('set_save')}</button></div>
-    <div class="foot2" id="s_file"></div></div></div>`);
+    <div class="foot2" id="s_file"></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0 14px">
+    <h2 style="font-size:16px">${t('st_title')}</h2>
+    <label class="chk"><input type="checkbox" id="st_menu"> <b>${t('st_menu')}</b><div class="h">${t('st_menu_h')}</div></label>
+    <label class="chk"><input type="checkbox" id="st_auto"> <b>${t('st_auto')}</b><div class="h">${t('st_auto_h', {url: location.origin})}</div></label>
+    <div class="acts" style="margin-top:10px;align-items:center"><span class="res" id="st_res" style="margin:0;flex:1"></span><button class="btn" id="st_apply">${t('st_apply')}</button></div>
+    </div></div>`);
   $('s_auth').onclick = e => { const b = e.target.closest('button'); if (b) setAuth(b.dataset.v); };
   $('s_datadir').oninput = () => { $('s_cookie').value = ''; };
   $('s_network').onchange = () => { $('s_url').value = ''; if (AUTH === 'cookie') $('s_cookie').value = ''; };
   $('s_close').onclick = closeSettings;
+  $('st_apply').onclick = applyInstall;
   $('setbg').onclick = e => { if (e.target.id === 'setbg') closeSettings(); };
   $('s_test').onclick = () => sendSettings(true);
   $('s_save').onclick = () => sendSettings(false);
@@ -111,6 +120,9 @@ async function openSettings() {
   $('s_url').value = s.rpc_url && s.rpc_url !== 'demo' ? s.rpc_url : '';
   $('s_file').textContent = STATUS?.demo ? t('set_demo') : t('set_file', {f: s.config_file || ''});
   ['s_test', 's_save'].forEach(id => $(id).disabled = !!STATUS?.demo);
+  ['st_apply', 'st_menu', 'st_auto'].forEach(id => $(id).disabled = !!STATUS?.demo);
+  $('st_res').textContent = '';
+  try { const i = await getJSON('/api/install'); $('st_menu').checked = i.menu; $('st_auto').checked = i.autostart; } catch (e) {}
   setTimeout(() => (AUTH === 'cookie' ? $('s_datadir') : $('s_user')).focus(), 30);
 }
 function closeSettings() { $('setbg').classList.remove('open'); }
@@ -126,6 +138,16 @@ async function sendSettings(test) {
   $('s_res').className = 'res ' + (r.ok ? 'ok' : 'ko');
   $('s_res').textContent = r.ok ? (test ? t('set_ok', {chain: r.chain, blocks: fmt(r.blocks)}) : t('set_saved')) : t('set_fail', {e: r.error});
   if (r.ok && !test) setTimeout(() => location.reload(), 900);
+}
+async function applyInstall() {
+  $('st_res').className = 'res'; $('st_res').textContent = t('loading');
+  let r;
+  try {
+    r = await (await fetch('/api/install', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Token': TOKEN},
+                                            body: JSON.stringify({menu: $('st_menu').checked, autostart: $('st_auto').checked})})).json();
+  } catch (e) { r = {ok: false, error: e.message}; }
+  $('st_res').className = 'res ' + (r.ok ? 'ok' : 'ko');
+  $('st_res').textContent = r.ok ? t('st_done') + (r.menu ? ' ' + t('st_where', {p: r.menu_path}) : '') : t('set_fail', {e: r.error});
 }
 async function checkStatus(onConnected) {
   try { STATUS = await getJSON('/api/status'); } catch (e) {

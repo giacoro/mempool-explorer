@@ -26,12 +26,15 @@ import os
 import platform
 import random
 import secrets
+import sys
 import threading
 import time
 import urllib.error
 import urllib.request
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+from xml.sax.saxutils import escape as xml_escape
 
 __version__ = "1.0.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1149,6 +1152,7 @@ def load_settings(args, config_path):
 def save_settings(config_path, s):
     cp = configparser.ConfigParser()
     cp["node"] = {k: str(s.get(k) or "") for k in CONFIG_KEYS}
+    os.makedirs(os.path.dirname(config_path) or ".", exist_ok=True)
     tmp = config_path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("# Mempool Explorer settings (written from the web page). Keep this file private:\n"
@@ -1165,6 +1169,149 @@ def make_rpc(s):
     if s.get("rpc_user"):
         return RPC(s["rpc_url"], user=s["rpc_user"], password=s.get("rpc_password"))
     return RPC(s["rpc_url"], cookie_path=s.get("cookie"))
+
+
+
+# ================================================================ desktop integration
+APP_NAME = "Mempool Explorer"
+
+
+def app_dir():
+    """Per-user folder for settings and logs, so they survive updates of the program."""
+    system = platform.system()
+    if system == "Windows":
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+        return os.path.join(base, APP_NAME)
+    if system == "Darwin":
+        return os.path.expanduser("~/Library/Application Support/" + APP_NAME)
+    return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mempool-explorer")
+
+
+def default_config():
+    """explorer.conf next to the script if it exists (portable use), otherwise in the per-user folder."""
+    local = os.path.join(HERE, "explorer.conf")
+    return local if os.path.exists(local) else os.path.join(app_dir(), "explorer.conf")
+
+
+def _python(hidden):
+    exe = sys.executable
+    if platform.system() == "Windows" and hidden:
+        w = os.path.join(os.path.dirname(exe), "pythonw.exe")
+        if os.path.exists(w):
+            return w
+    return exe
+
+
+def _launch_args(extra, port, config):
+    args = [os.path.abspath(__file__)]
+    if port != 8080:
+        args += ["--port", str(port)]
+    if config and os.path.abspath(config) != os.path.abspath(default_config()):
+        args += ["--config", os.path.abspath(config)]
+    return args + extra
+
+
+def _write(path, text, mode=0o644):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\r\n" if path.endswith(".vbs") else "\n") as f:
+        f.write(text)
+    os.chmod(path, mode)
+
+
+def _shortcut_paths():
+    system = platform.system()
+    if system == "Windows":
+        progs = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu", "Programs")
+        return {"menu": [os.path.join(progs, APP_NAME + ".vbs"),
+                         os.path.join(os.path.expanduser("~"), "Desktop", APP_NAME + ".vbs")],
+                "autostart": os.path.join(progs, "Startup", APP_NAME + ".vbs")}
+    if system == "Darwin":
+        return {"menu": [os.path.expanduser("~/Applications/" + APP_NAME + ".app")],
+                "autostart": os.path.expanduser("~/Library/LaunchAgents/org.mempool-explorer.plist")}
+    share = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    conf = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return {"menu": [os.path.join(share, "applications", "mempool-explorer.desktop")],
+            "autostart": os.path.join(conf, "autostart", "mempool-explorer.desktop")}
+
+
+def install_status():
+    p = _shortcut_paths()
+    return {"os": platform.system(), "menu": any(os.path.exists(x) for x in p["menu"]), "autostart": os.path.exists(p["autostart"]),
+            "menu_path": p["menu"][0], "autostart_path": p["autostart"]}
+
+
+def _remove(path):
+    if os.path.isdir(path):
+        import shutil
+        shutil.rmtree(path, ignore_errors=True)
+    elif os.path.exists(path):
+        os.remove(path)
+
+
+def install(menu=True, autostart=False, port=8080, config=None):
+    """Create (or remove) the app-menu icon and the start-at-login entry. Clicking the icon starts the
+    explorer in the background if needed and opens the browser; at login it starts without a browser."""
+    system, p = platform.system(), _shortcut_paths()
+    open_cmd = [_python(True)] + _launch_args([], port, config)
+    login_cmd = [_python(True)] + _launch_args(["--no-browser"], port, config)
+
+    if system == "Windows":
+        def vbs(cmd):
+            line = " ".join('""' + c + '""' for c in cmd)
+            return f'CreateObject("WScript.Shell").Run "{line}", 0, False\n'
+        for k, path in enumerate(p["menu"]):
+            if not menu:
+                _remove(path)
+            elif k == 0 or os.path.isdir(os.path.dirname(path)):   # desktop copy only if that folder exists
+                _write(path, vbs(open_cmd))
+        _write(p["autostart"], vbs(login_cmd)) if autostart else _remove(p["autostart"])
+    elif system == "Darwin":
+        appdir = p["menu"][0]
+        if menu:
+            _remove(appdir)
+            sh = "#!/bin/sh\nexec " + " ".join("'" + c.replace("'", "'\\''") + "'" for c in open_cmd) + "\n"
+            _write(os.path.join(appdir, "Contents", "MacOS", "mempool-explorer"), sh, 0o755)
+            _write(os.path.join(appdir, "Contents", "Info.plist"),
+                   '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+                   '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n'
+                   f'<key>CFBundleName</key><string>{APP_NAME}</string>\n'
+                   '<key>CFBundleIdentifier</key><string>org.mempool-explorer</string>\n'
+                   '<key>CFBundleExecutable</key><string>mempool-explorer</string>\n'
+                   '<key>CFBundlePackageType</key><string>APPL</string>\n'
+                   '<key>LSUIElement</key><true/>\n</dict></plist>\n')
+        else:
+            _remove(appdir)
+        agent = p["autostart"]
+        if autostart:
+            args = "".join(f"<string>{xml_escape(c)}</string>" for c in login_cmd)
+            _write(agent, '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+                          '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n'
+                          '<key>Label</key><string>org.mempool-explorer</string>\n'
+                          f'<key>ProgramArguments</key><array>{args}</array>\n'
+                          '<key>RunAtLoad</key><true/>\n</dict></plist>\n')
+        else:
+            _remove(agent)
+    else:
+        def desktop(cmd, comment):
+            ex = " ".join('"' + c.replace('"', '\\"') + '"' for c in cmd)
+            return ("[Desktop Entry]\nType=Application\nName=" + APP_NAME + "\nComment=" + comment +
+                    "\nExec=" + ex + "\nIcon=utilities-system-monitor\nTerminal=false\nCategories=Network;Finance;\n")
+        path = p["menu"][0]
+        _write(path, desktop(open_cmd, "Explore the mempool of your Bitcoin node"), 0o755) if menu else _remove(path)
+        if autostart:
+            _write(p["autostart"], desktop(login_cmd, "Start the Mempool Explorer server") + "X-GNOME-Autostart-enabled=true\n", 0o755)
+        else:
+            _remove(p["autostart"])
+    return install_status()
+
+
+def already_running(port):
+    """True if a Mempool Explorer is already answering on this port."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=2) as r:
+            return "version" in json.load(r)
+    except Exception:
+        return False
 
 
 # ================================================================ HTTP
@@ -1212,6 +1359,8 @@ def make_handler(mp, app):
                     s["auth"] = "password" if s.get("rpc_user") else "cookie"
                     s["config_file"] = app["config_path"]
                     return self.js(s)
+                if u.path == "/api/install":
+                    return self.js(install_status())
                 if u.path == "/api/txs":
                     rows = query(mp.rows(), q)
                     limit = min(int(q.get("limit", ["100"])[0]), 5000)
@@ -1265,13 +1414,17 @@ def make_handler(mp, app):
                     if not hx or len(hx) % 2 or any(c not in "0123456789abcdef" for c in hx):
                         return self.js({"found": False, "invalid": True})
                     return self.js({"found": True, "anatomy": anatomy(hx), "node": None})
-                if u.path in ("/api/settings", "/api/settings/test"):
+                if u.path in ("/api/settings", "/api/settings/test", "/api/install"):
                     # Changing the connection needs the token that this server put in its own page:
                     # other websites open in the browser can't read it, and can't send the custom header
                     # without a CORS preflight, which this server never approves.
                     origin = self.headers.get("Origin")
                     if self.headers.get("X-Token") != app["token"] or (origin and urlparse(origin).netloc != self.headers.get("Host")):
                         return self.js({"ok": False, "error": "forbidden"}, 403)
+                    if u.path == "/api/install":
+                        st = install(menu=bool(body.get("menu")), autostart=bool(body.get("autostart")),
+                                     port=app["port"], config=app["config_path"])
+                        return self.js({"ok": True, **st})
                     if app["demo"]:
                         return self.js({"ok": False, "error": "demo mode: restart without --demo to connect a node"})
                     s = dict(app["settings"])
@@ -1316,14 +1469,34 @@ def main():
     ap.add_argument("--cookie", help="path of the node's .cookie file")
     ap.add_argument("--datadir", help="node data directory, used to find the .cookie (default: the standard one for your OS)")
     ap.add_argument("--network", choices=list(DEFAULT_PORTS), help="main, test, testnet4, signet or regtest (default: detected)")
-    ap.add_argument("--config", default=os.path.join(HERE, "explorer.conf"), help="settings file (default: explorer.conf next to this script)")
+    ap.add_argument("--config", help="settings file (default: explorer.conf next to this script if present, "
+                                       "otherwise in your user settings folder)")
     ap.add_argument("--host", default="127.0.0.1", help="address to listen on (default 127.0.0.1 = only this computer)")
     ap.add_argument("--port", type=int, default=8080, help="web page port (default 8080)")
     ap.add_argument("--demo", action="store_true", help="use a fake mempool, no node needed")
+    ap.add_argument("--no-browser", action="store_true", help="don't open the browser at start")
+    ap.add_argument("--install", action="store_true", help="add a Mempool Explorer icon to your apps menu, then exit")
+    ap.add_argument("--autostart", action="store_true", help="with --install: also start it (in the background) at login")
+    ap.add_argument("--uninstall", action="store_true", help="remove the icon and the start-at-login entry, then exit")
     ap.add_argument("--version", action="version", version=f"Mempool Explorer {__version__}")
     a = ap.parse_args()
+    a.config = a.config or default_config()
 
-    app = {"token": secrets.token_hex(16), "demo": a.demo, "config_path": os.path.abspath(a.config)}
+    if sys.stdout is None or sys.stderr is None:        # started without a console (pythonw, app icon)
+        os.makedirs(app_dir(), exist_ok=True)
+        sys.stdout = sys.stderr = open(os.path.join(app_dir(), "explorer.log"), "a", encoding="utf-8", buffering=1)
+    if a.install or a.uninstall:
+        st = install(menu=a.install, autostart=a.install and a.autostart, port=a.port, config=a.config)
+        print(("Installed: " + st["menu_path"] + (" + start at login" if st["autostart"] else "")) if a.install else "Removed.")
+        return
+    url = f"http://127.0.0.1:{a.port}/"
+    if a.host in ("127.0.0.1", "localhost", "0.0.0.0") and already_running(a.port):
+        print(f"Mempool Explorer is already running: {url}")
+        if not a.no_browser:
+            webbrowser.open(url)
+        return
+
+    app = {"token": secrets.token_hex(16), "demo": a.demo, "config_path": os.path.abspath(a.config), "port": a.port}
     if a.demo:
         app["settings"] = {"rpc_url": "demo", "network": "main"}
         rpc = FakeRPC()
@@ -1344,8 +1517,14 @@ def main():
     if a.host not in ("127.0.0.1", "localhost", "::1"):
         print("WARNING: listening on a network address. Anyone who can reach this port can see your mempool and "
               "change the node connection settings. Use only on a trusted network.")
-    srv = ThreadingHTTPServer((a.host, a.port), make_handler(mp, app))
-    print(f"Mempool Explorer {__version__} on http://{'127.0.0.1' if a.host in ('0.0.0.0', '::') else a.host}:{a.port}")
+    try:
+        srv = ThreadingHTTPServer((a.host, a.port), make_handler(mp, app))
+    except OSError as e:
+        print(f"Cannot use port {a.port}: {e}. Another program is using it: try --port 8090.")
+        sys.exit(1)
+    print(f"Mempool Explorer {__version__} on {url}  (settings: {app['config_path']})")
+    if not a.no_browser:
+        threading.Timer(0.8, webbrowser.open, args=(url,)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
