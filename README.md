@@ -1,4 +1,4 @@
-# ₿ Mempool Explorer
+# Mempool Explorer
 
 A local, read-only explorer for the mempool of **your own Bitcoin node**.
 It lists every unconfirmed transaction live and shows everything inside each one.
@@ -40,7 +40,7 @@ A **Lab** page reads the raw hex field by field, counts every feature across the
 
 ```bash
 git clone https://github.com/giacoro/mempool-tech.git
-cd mempool-explorer
+cd mempool-tech
 python3 mempool_tech.py --demo     # try it with a fake mempool, no node needed
 python3 mempool_tech.py            # use your node
 ```
