@@ -1,4 +1,4 @@
-# ₿ Mempool Explorer
+# Mempool Explorer
 
 A local, read-only explorer for the mempool of **your own Bitcoin node**.
 It lists every unconfirmed transaction live and shows everything inside each one.
@@ -156,6 +156,20 @@ At start the explorer analyses up to 10,000 new transactions every 2 seconds, so
 **"RPC 401"**: wrong user or password, or the cookie belongs to a different node or network than the RPC address. The cookie is re-read on every call, so restarting the node is fine.
 **"Connection refused"**: wrong port or network (`--network`), or the node is still starting.
 **Fees look like 0**: some transactions really pay 0 (accepted by nodes with a low `-minrelaytxfee` or through `prioritisetransaction`).
+
+## Support / Donazioni
+
+If you find this useful, you can send a tip. Se ti è utile, puoi lasciare una donazione:
+
+| ⚡ Lightning (BOLT12) |  Bitcoin on-chain |
+|:---:|:---:|
+| <img src="ln_add.jpg" width="280"> | <img src="l1_add.jpg" width="280"> |
+
+**⚡ Lightning (BOLT12):**
+`lno1pgy5gmmwv9axjmmwv5gwuquxfmcztl0gldv8mxy3sm8x5jscdz27u39fy6luxu8zcdn9j73l3up3709muec92jxkzakemjdz4yazyj78znhm6lde4uy07qp03s2jlqgzq0vx0hr84hdmccewhtt8x8gffyvap4yltk2gr6306ywjgfq3tev57qpnjqgexatgfwv78zlygc00ncvczc0754wqhlt76cggprfmu02fuvpmefwzvdq8letvzhlkzqgngul6mc93zgpyq8yvms80w2h50wjuwdv9qawx3v3zse69mcv3t066rnh4x8eav8cqxfqctly72peccvd7txgvz2a0lrhyna3snc87lvh0sufjhjgwfdj8vljxmmhjzec4f23y0pqwy36cj07wp5`
+
+**On-chain:**
+`bc1pyfz6hv0krdauc82jcagsupwmm4psr9jtx05mvkzfykq26xa8agvqlayhdv`
 
 ## License
 
